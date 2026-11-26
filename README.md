@@ -1,6 +1,5 @@
 <div align="center">
 
-# 🫁 PulmoFuzzy AI
 
 ### Hybrid TB Diagnostic System — Research Prototype v2.0
 
