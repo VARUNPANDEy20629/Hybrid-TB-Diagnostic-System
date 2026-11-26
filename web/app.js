@@ -1,0 +1,1405 @@
+(() => {
+  "use strict";
+
+  const TOKEN_KEY = "tb_auth_token";
+  const THEME_KEY = "tb_color_scheme";
+
+  const SYMPTOM_FIELDS = [
+    { key: "cough_severity", label: "Cough Severity", hint: "Frequency & intensity of cough" },
+    { key: "fever", label: "Fever Severity", hint: "Elevated temperature / chills" },
+    { key: "night_sweats", label: "Night Sweats", hint: "Drenching nocturnal diaphoresis" },
+    { key: "weight_loss", label: "Unintentional Weight Loss", hint: "Recent unexplained weight decline" },
+    { key: "blood_in_sputum", label: "Blood in Sputum", hint: "Hemoptysis / blood-streaked sputum" },
+    { key: "fatigue", label: "Fatigue Severity", hint: "Persistent lethargy / malaise" },
+  ];
+
+  const SEVERITY_TEXT = { 0: "0 · None", 1: "1 · Mild", 2: "2 · Moderate", 3: "3 · Severe" };
+
+  const PAGE_META = {
+    overview: ["Overview Dashboard", "Real-time hybrid screening metrics and system health"],
+    screening: ["TB Screening Lab", "Symptom severity inputs and live fuzzy membership visualizer"],
+    "patient-guide": ["Patient Q&A Guide", "General TB information and help preparing for a healthcare visit"],
+    results: ["Prediction & Explainability", "Score gauge, feature attribution waterfall, and exportable report"],
+    batch: ["Batch CSV Screening", "Cohort-level validation, fuzzy scoring, and CSV export"],
+    history: ["Screening History", "Search, inspect, export, or manage past screening records"],
+    insights: ["Model & Dataset Studio", "Dataset validation, Random Forest metrics, and schema reference"],
+    settings: ["Profile, Theme & Audit", "Customize Light/Dark mode, edit researcher profile, and review logs"],
+    about: ["Architecture & Safety", "Hybrid fuzzy + Random Forest pipeline and medical safety protocol"],
+  };
+
+  const state = {
+    token: localStorage.getItem(TOKEN_KEY) || null,
+    user: null,
+    system: null,
+    history: [],
+    presets: [],
+    currentResult: null,
+    lastBatch: null,
+    activePage: "overview",
+  };
+
+  // ---------- Utilities ----------
+  function esc(val) {
+    return String(val ?? "")
+      .replaceAll("&", "&amp;")
+      .replaceAll("<", "&lt;")
+      .replaceAll(">", "&gt;")
+      .replaceAll('"', "&quot;")
+      .replaceAll("'", "&#39;");
+  }
+
+  function formatTime(epochSec) {
+    if (!epochSec) return "—";
+    return new Date(epochSec * 1000).toLocaleString();
+  }
+
+  function showToast(message, type = "info") {
+    const region = document.getElementById("toast-region");
+    const el = document.createElement("div");
+    el.className = `toast is-${type}`;
+    const icon = type === "success" ? "✓" : type === "error" ? "✕" : "ℹ";
+    el.innerHTML = `<span aria-hidden="true">${icon}</span><span>${esc(message)}</span>`;
+    region.appendChild(el);
+    setTimeout(() => {
+      el.remove();
+    }, 3800);
+  }
+
+  async function api(path, options = {}) {
+    const headers = new Headers(options.headers || {});
+    if (state.token) {
+      headers.set("Authorization", `Bearer ${state.token}`);
+    }
+    if (options.json !== undefined) {
+      headers.set("Content-Type", "application/json");
+      options.body = JSON.stringify(options.json);
+    }
+    const resp = await fetch(path, { ...options, headers });
+    const text = await resp.text();
+    let data = {};
+    try {
+      data = text ? JSON.parse(text) : {};
+    } catch {
+      data = { detail: text };
+    }
+    if (!resp.ok) {
+      if (resp.status === 401 && state.token && !path.startsWith("/api/auth/login")) {
+        clearSessionUI();
+      }
+      throw new Error(data.detail || `Request failed (${resp.status})`);
+    }
+    return data;
+  }
+
+  // ---------- Theme Management (System / Light / Dark) ----------
+  const systemDarkQuery = window.matchMedia("(prefers-color-scheme: dark)");
+
+  function getStoredTheme() {
+    try {
+      const val = localStorage.getItem(THEME_KEY);
+      return val === "light" || val === "dark" ? val : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function getResolvedTheme() {
+    return getStoredTheme() || (systemDarkQuery.matches ? "dark" : "light");
+  }
+
+  function applyTheme(choice, persistServer = false) {
+    const meta = document.querySelector('meta[name="color-scheme"]');
+    if (choice === "light" || choice === "dark") {
+      try { localStorage.setItem(THEME_KEY, choice); } catch {}
+      meta.content = choice;
+    } else {
+      try { localStorage.removeItem(THEME_KEY); } catch {}
+      meta.content = "light dark";
+    }
+    syncThemeUI();
+    if (persistServer && state.token && state.user) {
+      api("/api/auth/profile", { method: "PATCH", json: { theme: choice || "system" } })
+        .then((res) => { state.user = res.user; })
+        .catch(() => {});
+    }
+  }
+
+  function toggleThemeQuick() {
+    const currentlyRendered = getResolvedTheme();
+    const target = currentlyRendered === "dark" ? "light" : "dark";
+    const systemPref = systemDarkQuery.matches ? "dark" : "light";
+    // Following modern-web-guidance: revert to system if target matches OS
+    const nextChoice = target === systemPref ? "system" : target;
+    applyTheme(nextChoice, true);
+    showToast(`Theme set to ${nextChoice === "system" ? `System (${systemPref})` : target}`, "info");
+  }
+
+  function syncThemeUI() {
+    const stored = getStoredTheme();
+    const resolved = getResolvedTheme();
+    const activeChoice = stored || "system";
+
+    const labelEl = document.getElementById("header-theme-label");
+    if (labelEl) {
+      labelEl.textContent = resolved === "dark" ? "Dark" : "Light";
+    }
+    const sysStatus = document.getElementById("system-theme-status");
+    if (sysStatus) {
+      sysStatus.textContent = `Currently ${systemDarkQuery.matches ? "Dark" : "Light"}`;
+    }
+    document.querySelectorAll(".theme-choice-card").forEach((btn) => {
+      btn.classList.toggle("is-selected", btn.dataset.themeChoice === activeChoice);
+    });
+  }
+
+  systemDarkQuery.addEventListener("change", syncThemeUI);
+  window.addEventListener("storage", (e) => {
+    if (e.key === THEME_KEY) {
+      const val = getStoredTheme();
+      document.querySelector('meta[name="color-scheme"]').content = val || "light dark";
+      syncThemeUI();
+    }
+  });
+
+  // ---------- Fuzzy Math (Mirrors src/fuzzy/fuzzy_engine.py) ----------
+  function fuzzyLow(x) { return Math.max(0, Math.min(1, (2 - x) / 2)); }
+  function fuzzyMedium(x) { return Math.max(0, Math.min(x / 1.5, (3 - x) / 1.5)); }
+  function fuzzyHigh(x) { return Math.max(0, Math.min(1, (x - 1) / 2)); }
+
+  // ---------- Auth Views & Session ----------
+  function switchAuthTab(mode) {
+    const isLogin = mode === "login";
+    document.getElementById("tab-login").classList.toggle("is-active", isLogin);
+    document.getElementById("tab-login").setAttribute("aria-selected", String(isLogin));
+    document.getElementById("tab-register").classList.toggle("is-active", !isLogin);
+    document.getElementById("tab-register").setAttribute("aria-selected", String(!isLogin));
+    document.getElementById("login-form-wrap").hidden = !isLogin;
+    document.getElementById("register-form-wrap").hidden = isLogin;
+    document.getElementById("login-error").hidden = true;
+    document.getElementById("register-error").hidden = true;
+  }
+
+  async function loadDemoAccounts() {
+    try {
+      const data = await api("/api/auth/demo-accounts");
+      const wrap = document.getElementById("demo-account-buttons");
+      wrap.innerHTML = "";
+      (data.accounts || []).forEach((acc) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "demo-btn";
+        btn.innerHTML = `<strong>${esc(acc.name)}</strong><small>${esc(acc.role)}</small>`;
+        btn.addEventListener("click", () => {
+          document.getElementById("login-email").value = acc.email;
+          document.getElementById("login-password").value = acc.password;
+          showToast(`Filled credentials for ${acc.name}`, "info");
+        });
+        wrap.appendChild(btn);
+      });
+    } catch {
+      // ignore if offline
+    }
+  }
+
+  function enterApp(user, token) {
+    state.user = user;
+    state.token = token;
+    localStorage.setItem(TOKEN_KEY, token);
+    if (user.theme === "light" || user.theme === "dark") {
+      applyTheme(user.theme, false);
+    }
+    document.getElementById("auth-view").hidden = true;
+    document.getElementById("app-shell").hidden = false;
+    renderUserChrome();
+    refreshAllWorkspaceData();
+  }
+
+  function clearSessionUI() {
+    state.token = null;
+    state.user = null;
+    state.currentResult = null;
+    localStorage.removeItem(TOKEN_KEY);
+    document.getElementById("app-shell").hidden = true;
+    document.getElementById("auth-view").hidden = false;
+    switchAuthTab("login");
+  }
+
+  async function handleLogout() {
+    try {
+      await api("/api/auth/logout", { method: "POST" });
+    } catch {
+      // still clear client state
+    }
+    clearSessionUI();
+    showToast("Signed out cleanly.", "success");
+  }
+
+  function renderUserChrome() {
+    if (!state.user) return;
+    const initials = (state.user.full_name || "U")
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((s) => s[0].toUpperCase())
+      .join("");
+    document.getElementById("sidebar-avatar").textContent = initials || "U";
+    document.getElementById("sidebar-user-name").textContent = state.user.full_name;
+    document.getElementById("sidebar-user-role").textContent = state.user.role;
+
+    document.getElementById("prof-email").value = state.user.email;
+    document.getElementById("prof-name").value = state.user.full_name || "";
+    document.getElementById("prof-role").value = state.user.role || "";
+    document.getElementById("prof-dept").value = state.user.department || "";
+  }
+
+  // ---------- Navigation ----------
+  function navigateTo(page) {
+    if (!PAGE_META[page]) page = "overview";
+    state.activePage = page;
+
+    document.querySelectorAll(".page-section").forEach((sec) => {
+      sec.hidden = sec.id !== `page-${page}`;
+    });
+    document.querySelectorAll(".nav-item").forEach((btn) => {
+      btn.classList.toggle("is-active", btn.dataset.page === page);
+    });
+
+    const [title, sub] = PAGE_META[page];
+    document.getElementById("page-title").textContent = title;
+    document.getElementById("page-subtitle").textContent = sub;
+
+    closeMobileDrawer();
+
+    if (page === "settings") {
+      loadAuditLog();
+      syncThemeUI();
+    } else if (page === "insights") {
+      renderModelInsights();
+    } else if (page === "history") {
+      renderHistoryTable();
+    } else if (page === "results") {
+      renderResultsPage();
+    }
+  }
+
+  function openMobileDrawer() {
+    document.getElementById("sidebar").classList.add("is-open");
+    document.getElementById("mobile-backdrop").hidden = false;
+  }
+  function closeMobileDrawer() {
+    document.getElementById("sidebar").classList.remove("is-open");
+    document.getElementById("mobile-backdrop").hidden = true;
+  }
+
+  function isAppointmentBookingQuestion(question) {
+    const text = question.toLowerCase();
+    return /\b(?:book|schedule|make|request|reserve|find|need|want)\b.{0,40}\b(?:appointment|doctor|clinician|visit)\b|\b(?:appointment|visit)\b.{0,30}\b(?:availability|available|book|schedule)\b/.test(text);
+  }
+
+  function getPatientGuideAnswer(question) {
+    const text = question.toLowerCase().replace(/[’]/g, "'");
+
+    if (/\b(?:can't|cannot|unable to|struggling to)\s+breathe\b|\b(?:difficulty|trouble)\s+breathing\b|\bsevere shortness of breath\b|\bnot breathing\b/.test(text)
+      || /\bsevere chest pain\b/.test(text)
+      || /\b(?:cough(?:ing)? up|spitting up)\s+(?:a lot of|large amount of|large amounts of) blood\b/.test(text)
+      || /\b(?:fainting|passed out|unresponsive|unconscious)\b/.test(text)) {
+      return "This may be an emergency. Contact your local emergency services now or go to the nearest emergency department. Don't wait for an online response. I can't assess symptoms or determine how serious they are.";
+    }
+
+    if (/\b(?:cough(?:ing)? up|spitting up|blood in (?:my )?sputum)\b/.test(text)) {
+      return "Blood in sputum can have several causes and should be assessed promptly by a healthcare professional. If there is a large amount, it continues, or comes with trouble breathing, severe chest pain, or fainting, contact local emergency services. This guide can't assess the cause or severity.";
+    }
+
+    if (isAppointmentBookingQuestion(text)) {
+      return "I can show sample appointment options, but this prototype is not connected to a clinic or doctor. You can preview a demo booking below; it will not reserve a real slot or contact anyone. For a real appointment, contact your clinic directly.";
+    }
+
+    if (/\b(?:latent|active)\s+(?:tb|tuberculosis)\b/.test(text)) {
+      return "TB infection can be inactive (latent) or active disease. Latent TB infection usually causes no symptoms and is not contagious; active TB disease can cause illness and may spread when it affects the lungs or throat. Only a healthcare professional can determine which applies, using an evaluation and appropriate tests.";
+    }
+
+    if (/\b(?:spread|contagious|catch|transmit|airborne|infect(?:ion)?)\b/.test(text)) {
+      return "TB germs can spread through the air from a person with active TB disease in the lungs or throat, especially during close or prolonged indoor contact. TB is not usually spread by sharing food, drink, or household items. A clinician or local public-health service can advise about a specific exposure.";
+    }
+
+    if (/\b(?:tests?|diagnos(?:is|e|tic|ed)?|screen(?:ing|ed)?|x[\s-]?ray|sputum|skin test|blood test)\b/.test(text)) {
+      return "A clinician may use a TB blood test or skin test, a chest X-ray, and tests on sputum (mucus coughed up from the lungs). The exact evaluation depends on symptoms, exposure, and medical history. A blood or skin test alone cannot determine whether TB disease is active; discuss results with a healthcare professional.";
+    }
+
+    if (/\b(?:treat(?:ment|ed|ing)?|medication|medicine|antibiotic|cure|drug|therapy)\b/.test(text)) {
+      return "TB is treatable, but the right medicines and duration depend on the type of TB and test results. Treatment should be prescribed and monitored by a healthcare professional. Don't start, stop, or share TB medicines based on this guide.";
+    }
+
+    if (/\b(?:expos(?:ed|ure)|contact|someone with tb|person with tb|household)\b/.test(text)) {
+      return "If you've been around someone with active TB, contact a healthcare professional or local public-health service and tell them when and how you were exposed. They can advise whether testing is appropriate and when to do it; timing can depend on the exposure.";
+    }
+
+    if (/\b(?:symptoms?|signs?|cough|fever|night sweats?|weight loss|fatigue|tired|blood in sputum)\b/.test(text)) {
+      return "Possible TB symptoms can include a persistent cough, chest pain, coughing up sputum or blood, fever, night sweats, weight loss, or fatigue. These symptoms can also have many other causes, and some people with TB infection have no symptoms. A healthcare professional can assess your situation and decide whether testing is needed.";
+    }
+
+    if (/\b(?:doctor|clinician|appointment|visit|prepare|questions for)\b/.test(text)) {
+      return "For your visit, consider writing down when symptoms began, how they've changed, any TB exposure or travel, medicines you take, and questions you have. You could ask which tests are appropriate, when results will be ready, and what follow-up is needed. Share this information directly with your clinician.";
+    }
+
+    if (/\b(?:what is|define|meaning of|about)\b/.test(text) || /\b(?:tb|tuberculosis)\b/.test(text)) {
+      return "Tuberculosis (TB) is an infectious disease caused by bacteria. It most often affects the lungs, but can affect other parts of the body. TB infection may be inactive (latent) or active disease. A healthcare professional can explain what this means for an individual and whether testing is needed.";
+    }
+
+    return "I can help with general questions about TB symptoms, how TB spreads, testing, treatment, exposure, or preparing for a clinician visit. I can't assess personal symptoms or replace medical care. If your question is about your own health, contact a qualified healthcare professional.";
+  }
+
+  function addPatientGuideMessage(label, message, className, includeBookingAction = false) {
+    const log = document.getElementById("guide-chat-log");
+    const bubble = document.createElement("div");
+    bubble.className = className;
+    const heading = document.createElement("span");
+    heading.className = "guide-message-label";
+    heading.textContent = label;
+    const paragraph = document.createElement("p");
+    paragraph.textContent = message;
+    bubble.append(heading, paragraph);
+    if (includeBookingAction) {
+      const action = document.createElement("button");
+      action.type = "button";
+      action.className = "btn btn-outline btn-sm guide-booking-action";
+      action.textContent = "View demo appointment slots";
+      action.addEventListener("click", openDemoBookingPanel);
+      bubble.appendChild(action);
+    }
+    log.appendChild(bubble);
+    log.scrollTop = log.scrollHeight;
+  }
+
+  function openDemoBookingPanel() {
+    const panel = document.getElementById("demo-booking-panel");
+    panel.hidden = false;
+    panel.scrollIntoView({ behavior: "smooth", block: "start" });
+    document.getElementById("demo-provider-select").focus({ preventScroll: true });
+  }
+
+  function askPatientGuide(question) {
+    const cleanQuestion = question.trim();
+    if (!cleanQuestion) return;
+    addPatientGuideMessage("You", cleanQuestion, "guide-message is-user");
+    addPatientGuideMessage(
+      "Patient Guide",
+      getPatientGuideAnswer(cleanQuestion),
+      "guide-message",
+      isAppointmentBookingQuestion(cleanQuestion)
+    );
+  }
+
+  // ---------- Data Loading ----------
+  async function refreshAllWorkspaceData() {
+    try {
+      const [sysData, histData, sampleData] = await Promise.all([
+        api("/api/system/status"),
+        api("/api/history"),
+        api("/api/samples"),
+      ]);
+      state.system = sysData;
+      state.history = histData.items || [];
+      state.presets = sampleData.presets || [];
+
+      if (!state.currentResult && state.history.length > 0) {
+        state.currentResult = state.history[0];
+      }
+      renderSystemBadges();
+      renderOverview();
+      renderPresets();
+      renderHistoryTable();
+      renderModelInsights();
+      renderResultsPage();
+    } catch (err) {
+      showToast(err.message, "error");
+    }
+  }
+
+  function renderSystemBadges() {
+    if (!state.system) return;
+    const pill = document.getElementById("engine-status-pill");
+    const text = document.getElementById("engine-status-text");
+    const isDemo = state.system.engine_mode !== "random_forest";
+    pill.classList.toggle("is-demo", isDemo);
+    text.textContent = isDemo ? "Fuzzy Demo Engine" : "Random Forest + SHAP";
+    document.getElementById("nav-history-count").textContent = String(state.history.length);
+  }
+
+  // ---------- Overview Dashboard ----------
+  function renderOverview() {
+    if (!state.system) return;
+    const stats = state.system.user_stats || {};
+    document.getElementById("kpi-total").textContent = String(stats.total_screenings ?? state.history.length);
+    const tbCount = state.history.filter((h) => h.prediction === 1).length;
+    document.getElementById("kpi-flagged").textContent = String(tbCount);
+
+    const isRF = state.system.engine_mode === "random_forest";
+    document.getElementById("kpi-engine").textContent = isRF ? "Random Forest" : "Fuzzy Demo";
+    document.getElementById("kpi-engine-sub").textContent = isRF
+      ? "Trained RF artifact + fuzzy features"
+      : "Interactive fuzzy rule mode (no RF trained)";
+
+    document.getElementById("kpi-dataset").textContent = state.system.dataset_exists
+      ? `${state.system.dataset_rows} rows`
+      : "Template Only";
+    document.getElementById("kpi-dataset-sub").textContent = state.system.dataset_exists
+      ? "data/raw/tb_dataset.csv detected"
+      : "Upload verified CSV in Model Studio";
+
+    renderOverviewChart();
+    renderOverviewRecentTable();
+  }
+
+  function renderOverviewChart() {
+    const wrap = document.getElementById("overview-chart-wrap");
+    const items = [...state.history].slice(0, 10).reverse();
+    if (items.length === 0) {
+      wrap.innerHTML = `<div class="empty-state"><p class="muted-text">No screenings run yet. Launch a case in TB Screening Lab to populate your trajectory chart.</p></div>`;
+      return;
+    }
+
+    const w = 640;
+    const h = 210;
+    const padL = 42;
+    const padR = 20;
+    const padT = 20;
+    const padB = 34;
+    const plotW = w - padL - padR;
+    const plotH = h - padT - padB;
+
+    const points = items.map((item, idx) => {
+      const x = items.length === 1 ? padL + plotW / 2 : padL + (idx / (items.length - 1)) * plotW;
+      const y = padT + plotH - (item.score_percent / 100) * plotH;
+      return { x, y, item };
+    });
+
+    const polyline = points.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
+    const thresholdY = (padT + plotH - 0.5 * plotH).toFixed(1);
+
+    const dots = points
+      .map((p) => {
+        const color = p.item.prediction === 1 ? "#f59e0b" : "#10b981";
+        return `
+          <g>
+            <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="5.5" fill="${color}" stroke="var(--bg-surface)" stroke-width="2">
+              <title>${esc(p.item.case_label)}: ${p.item.score_percent}% (${esc(p.item.class_label)})</title>
+            </circle>
+            <text x="${p.x.toFixed(1)}" y="${h - 10}" text-anchor="middle" font-size="10" fill="var(--text-muted)">${esc(p.item.id.slice(-4))}</text>
+          </g>
+        `;
+      })
+      .join("");
+
+    wrap.innerHTML = `
+      <svg viewBox="0 0 ${w} ${h}" width="100%" role="img" aria-label="Screening score trajectory chart">
+        <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${padT + plotH}" stroke="var(--border-subtle)" />
+        <line x1="${padL}" y1="${padT + plotH}" x2="${w - padR}" y2="${padT + plotH}" stroke="var(--border-subtle)" />
+        <line x1="${padL}" y1="${thresholdY}" x2="${w - padR}" y2="${thresholdY}" stroke="var(--warn)" stroke-dasharray="5,5" opacity="0.7" />
+        <text x="6" y="${padT + 4}" font-size="10" fill="var(--text-muted)">100%</text>
+        <text x="6" y="${Number(thresholdY) + 3}" font-size="10" fill="var(--warn)">50%</text>
+        <text x="12" y="${padT + plotH + 3}" font-size="10" fill="var(--text-muted)">0%</text>
+        ${items.length > 1 ? `<polyline fill="none" stroke="var(--brand)" stroke-width="2.5" points="${polyline}" />` : ""}
+        ${dots}
+      </svg>
+    `;
+  }
+
+  function renderOverviewRecentTable() {
+    const wrap = document.getElementById("overview-recent-table");
+    const items = state.history.slice(0, 5);
+    if (items.length === 0) {
+      wrap.innerHTML = `<p class="muted-text">No recent screenings yet. Try loading a sample patient in TB Screening Lab.</p>`;
+      return;
+    }
+    wrap.innerHTML = `
+      <table>
+        <thead>
+          <tr>
+            <th>Case ID</th>
+            <th>Reference</th>
+            <th>Cough (wks)</th>
+            <th>Score</th>
+            <th>Pattern Class</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${items.map((r) => `
+            <tr>
+              <td><code>${esc(r.id)}</code></td>
+              <td>${esc(r.case_label)}</td>
+              <td>${esc(r.inputs.cough_duration_weeks)}</td>
+              <td><strong>${esc(r.score_percent)}%</strong></td>
+              <td><span class="badge ${r.prediction === 1 ? "badge-warn" : "badge-ok"}">${r.prediction === 1 ? "▲" : "●"} ${esc(r.class_label)}</span></td>
+              <td><button type="button" class="btn btn-ghost btn-sm inspect-rec-btn" data-id="${esc(r.id)}">Inspect</button></td>
+            </tr>
+          `).join("")}
+        </tbody>
+      </table>
+    `;
+    wrap.querySelectorAll(".inspect-rec-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const rec = state.history.find((h) => h.id === btn.dataset.id);
+        if (rec) {
+          state.currentResult = rec;
+          navigateTo("results");
+        }
+      });
+    });
+  }
+
+  // ---------- Screening Lab & Live Fuzzy Visualizer ----------
+  function buildScreeningControls() {
+    const grid = document.getElementById("symptom-sliders-grid");
+    const focusSel = document.getElementById("fuzzy-focus-select");
+    grid.innerHTML = "";
+    focusSel.innerHTML = "";
+
+    SYMPTOM_FIELDS.forEach((field) => {
+      const card = document.createElement("div");
+      card.className = "slider-card";
+      card.innerHTML = `
+        <div class="slider-top">
+          <label for="input-${field.key}">${esc(field.label)}</label>
+          <span id="badge-${field.key}" class="severity-pill sev-0">0 · None</span>
+        </div>
+        <input id="input-${field.key}" name="${field.key}" type="range" min="0" max="3" step="1" value="0">
+        <div class="slider-ticks"><span>None</span><span>Mild</span><span>Mod</span><span>Severe</span></div>
+      `;
+      grid.appendChild(card);
+
+      const input = card.querySelector("input");
+      input.addEventListener("input", () => {
+        updateSliderBadge(field.key, Number(input.value));
+        updateLiveFuzzyPanel();
+      });
+
+      const opt = document.createElement("option");
+      opt.value = field.key;
+      opt.textContent = field.label;
+      focusSel.appendChild(opt);
+    });
+
+    focusSel.addEventListener("change", updateLiveFuzzyPanel);
+    updateSliderBadge("cough_severity", 1);
+    document.getElementById("input-cough_severity").value = "1";
+    updateSliderBadge("fatigue", 1);
+    document.getElementById("input-fatigue").value = "1";
+    updateLiveFuzzyPanel();
+  }
+
+  function updateSliderBadge(key, val) {
+    const badge = document.getElementById(`badge-${key}`);
+    if (!badge) return;
+    badge.textContent = SEVERITY_TEXT[Math.round(val)] || String(val);
+    badge.className = `severity-pill sev-${Math.round(val)}`;
+  }
+
+  function getScreeningFormValues() {
+    const values = {
+      cough_duration_weeks: Number(document.getElementById("cough-duration").value || 0),
+    };
+    SYMPTOM_FIELDS.forEach((f) => {
+      values[f.key] = Number(document.getElementById(`input-${f.key}`).value || 0);
+    });
+    return values;
+  }
+
+  function applyValuesToForm(values, label = "") {
+    document.getElementById("cough-duration").value = String(values.cough_duration_weeks ?? 2);
+    SYMPTOM_FIELDS.forEach((f) => {
+      const val = Number(values[f.key] ?? 0);
+      const input = document.getElementById(`input-${f.key}`);
+      input.value = String(val);
+      updateSliderBadge(f.key, val);
+    });
+    if (label) {
+      document.getElementById("case-label").value = label;
+    }
+    updateLiveFuzzyPanel();
+  }
+
+  function renderPresets() {
+    const wrap = document.getElementById("preset-buttons");
+    wrap.innerHTML = "";
+    state.presets.forEach((preset) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "btn btn-outline btn-sm";
+      btn.textContent = preset.title;
+      btn.title = preset.subtitle;
+      btn.addEventListener("click", () => {
+        applyValuesToForm(preset.values, preset.title);
+        showToast(`Loaded preset: ${preset.title}`, "info");
+      });
+      wrap.appendChild(btn);
+    });
+  }
+
+  function updateLiveFuzzyPanel() {
+    const values = getScreeningFormValues();
+    const focusKey = document.getElementById("fuzzy-focus-select").value || "cough_severity";
+    const xVal = values[focusKey] ?? 0;
+
+    // Draw SVG membership curve for focusKey
+    const w = 400;
+    const h = 175;
+    const padL = 34;
+    const padR = 16;
+    const padT = 16;
+    const padB = 28;
+    const pw = w - padL - padR;
+    const ph = h - padT - padB;
+    const sx = (x) => padL + (x / 3) * pw;
+    const sy = (y) => padT + ph - y * ph;
+
+    const lowPts = [0, 1, 2, 3].map((x) => `${sx(x)},${sy(fuzzyLow(x))}`).join(" ");
+    const medPts = [0, 1.5, 3].map((x) => `${sx(x)},${sy(fuzzyMedium(x))}`).join(" ");
+    const highPts = [0, 1, 2, 3].map((x) => `${sx(x)},${sy(fuzzyHigh(x))}`).join(" ");
+
+    const cx = sx(xVal);
+    const lDeg = fuzzyLow(xVal);
+    const mDeg = fuzzyMedium(xVal);
+    const hDeg = fuzzyHigh(xVal);
+
+    document.getElementById("fuzzy-curve-svg-wrap").innerHTML = `
+      <svg viewBox="0 0 ${w} ${h}" width="100%" role="img" aria-label="Fuzzy membership curves">
+        <line x1="${padL}" y1="${padT + ph}" x2="${w - padR}" y2="${padT + ph}" stroke="var(--border-subtle)" />
+        <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${padT + ph}" stroke="var(--border-subtle)" />
+        <polyline fill="none" stroke="#10b981" stroke-width="2.5" points="${lowPts}" />
+        <polyline fill="none" stroke="#f59e0b" stroke-width="2.5" points="${medPts}" />
+        <polyline fill="none" stroke="#ef4444" stroke-width="2.5" points="${highPts}" />
+        <line x1="${cx}" y1="${padT}" x2="${cx}" y2="${padT + ph}" stroke="var(--brand)" stroke-dasharray="4,3" stroke-width="1.8" />
+        <circle cx="${cx}" cy="${sy(lDeg)}" r="4.5" fill="#10b981" stroke="var(--bg-surface)" stroke-width="1.5" />
+        <circle cx="${cx}" cy="${sy(mDeg)}" r="4.5" fill="#f59e0b" stroke="var(--bg-surface)" stroke-width="1.5" />
+        <circle cx="${cx}" cy="${sy(hDeg)}" r="4.5" fill="#ef4444" stroke="var(--bg-surface)" stroke-width="1.5" />
+        <text x="${sx(0)}" y="${h - 8}" text-anchor="middle" font-size="10" fill="var(--text-muted)">0 (None)</text>
+        <text x="${sx(1)}" y="${h - 8}" text-anchor="middle" font-size="10" fill="var(--text-muted)">1</text>
+        <text x="${sx(2)}" y="${h - 8}" text-anchor="middle" font-size="10" fill="var(--text-muted)">2</text>
+        <text x="${sx(3)}" y="${h - 8}" text-anchor="middle" font-size="10" fill="var(--text-muted)">3 (Severe)</text>
+        <text x="6" y="${padT + 4}" font-size="10" fill="var(--text-muted)">1.0</text>
+        <text x="6" y="${padT + ph + 3}" font-size="10" fill="var(--text-muted)">0.0</text>
+      </svg>
+      <div class="chip-row">
+        <span class="badge badge-ok">Low: ${lDeg.toFixed(2)}</span>
+        <span class="badge badge-warn">Med: ${mDeg.toFixed(2)}</span>
+        <span class="badge badge-info">High: ${hDeg.toFixed(2)}</span>
+      </div>
+    `;
+
+    // All 6 bars
+    const barsWrap = document.getElementById("fuzzy-live-bars");
+    barsWrap.innerHTML = SYMPTOM_FIELDS.map((f) => {
+      const v = values[f.key] ?? 0;
+      const l = fuzzyLow(v);
+      const m = fuzzyMedium(v);
+      const hVal = fuzzyHigh(v);
+      const sum = l + m + hVal || 1;
+      return `
+        <div class="fuzzy-bar-row">
+          <div class="fuzzy-bar-head">
+            <span>${esc(f.label)} (${v})</span>
+            <span class="muted-text">L:${l.toFixed(2)} M:${m.toFixed(2)} H:${hVal.toFixed(2)}</span>
+          </div>
+          <div class="fuzzy-tri-bar">
+            <div class="seg-low" style="width:${(l / sum) * 100}%"></div>
+            <div class="seg-med" style="width:${(m / sum) * 100}%"></div>
+            <div class="seg-high" style="width:${(hVal / sum) * 100}%"></div>
+          </div>
+        </div>
+      `;
+    }).join("");
+  }
+
+  // ---------- Prediction Results & XAI ----------
+  function renderGaugeSVG(percent, isTB) {
+    const r = 64;
+    const c = 2 * Math.PI * r;
+    const offset = c * (1 - Math.max(0, Math.min(100, percent)) / 100);
+    const stroke = isTB ? "#f59e0b" : "#10b981";
+    return `
+      <svg viewBox="0 0 160 160" width="168" height="168" role="img" aria-label="Model score ${percent}%">
+        <circle cx="80" cy="80" r="${r}" fill="none" stroke="var(--bg-subtle)" stroke-width="14" />
+        <circle cx="80" cy="80" r="${r}" fill="none" stroke="${stroke}" stroke-width="14"
+          stroke-linecap="round" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${offset.toFixed(1)}"
+          transform="rotate(-90 80 80)" />
+        <text x="80" y="76" text-anchor="middle" font-size="26" font-weight="800" fill="var(--text-primary)">${percent}%</text>
+        <text x="80" y="98" text-anchor="middle" font-size="11" fill="var(--text-muted)">Pattern Score</text>
+      </svg>
+    `;
+  }
+
+  function renderResultsPage() {
+    const rec = state.currentResult;
+    const empty = document.getElementById("results-empty-state");
+    const content = document.getElementById("results-content");
+    if (!rec) {
+      empty.hidden = false;
+      content.hidden = true;
+      return;
+    }
+    empty.hidden = true;
+    content.hidden = false;
+
+    const isTB = rec.prediction === 1;
+    document.getElementById("result-gauge-svg").innerHTML = renderGaugeSVG(rec.score_percent, isTB);
+    document.getElementById("result-id-badge").textContent = rec.id;
+    document.getElementById("result-engine-badge").textContent =
+      rec.engine_mode === "random_forest" ? "Random Forest + SHAP" : "Fuzzy Research Demo";
+    document.getElementById("result-time-label").textContent = formatTime(rec.timestamp);
+    document.getElementById("result-case-title").textContent = rec.case_label;
+
+    const banner = document.getElementById("result-class-banner");
+    banner.className = `class-banner ${isTB ? "is-tb" : "is-non-tb"}`;
+    banner.innerHTML = `<span aria-hidden="true">${isTB ? "▲" : "✓"}</span><span>${esc(rec.class_label)} · ${esc(rec.band)}</span>`;
+    document.getElementById("result-disclaimer").textContent = rec.disclaimer;
+
+    document.getElementById("result-xai-method").textContent = `Method: ${rec.explanation_method} (baseline ${Math.round((rec.baseline || 0.3) * 100)}%)`;
+
+    const maxAbs = Math.max(0.05, ...(rec.contributions || []).map((c) => Math.abs(c.impact)));
+    document.getElementById("result-waterfall-wrap").innerHTML = (rec.contributions || []).map((c) => {
+      const pct = Math.min(48, (Math.abs(c.impact) / maxAbs) * 48);
+      const isPos = c.impact >= 0;
+      const sign = isPos ? "+" : "";
+      return `
+        <div class="wf-row">
+          <div class="wf-label">
+            <strong>${esc(c.label)}</strong>
+            <small>${esc(c.detail)}</small>
+          </div>
+          <div class="wf-track">
+            <div class="wf-center"></div>
+            <div class="wf-bar ${isPos ? "is-pos" : "is-neg"}" style="width:${pct.toFixed(1)}%"></div>
+          </div>
+          <div class="wf-val">${sign}${c.impact.toFixed(3)}</div>
+        </div>
+      `;
+    }).join("");
+
+    const profileRows = Object.values(rec.fuzzy_profile || {});
+    document.getElementById("result-fuzzy-table").innerHTML = `
+      <table>
+        <thead>
+          <tr><th>Symptom</th><th>Raw</th><th>Low</th><th>Med</th><th>High</th><th>Dominant</th></tr>
+        </thead>
+        <tbody>
+          ${profileRows.map((p) => `
+            <tr>
+              <td>${esc(p.label)}</td>
+              <td>${esc(p.raw)} (${esc(p.severity_text)})</td>
+              <td>${p.low.toFixed(2)}</td>
+              <td>${p.medium.toFixed(2)}</td>
+              <td>${p.high.toFixed(2)}</td>
+              <td><span class="badge badge-info">${esc(p.dominant)}</span></td>
+            </tr>
+          `).join("")}
+        </tbody>
+      </table>
+    `;
+
+    const vecEntries = Object.entries(rec.fuzzy_vector || {});
+    document.getElementById("result-vector-grid").innerHTML = vecEntries.map(([k, v]) => `
+      <div class="vector-chip"><span>${esc(k)}</span><strong>${Number(v).toFixed(3)}</strong></div>
+    `).join("");
+  }
+
+  function downloadFile(filename, content, mime) {
+    const blob = new Blob([content], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  }
+
+  // ---------- Batch Screening ----------
+  function renderBatchResults(batch) {
+    state.lastBatch = batch;
+    const panel = document.getElementById("batch-results-panel");
+    panel.hidden = false;
+    document.getElementById("batch-results-title").textContent = `Batch Results · ${batch.source}`;
+    document.getElementById("batch-results-subtitle").textContent =
+      `Processed ${batch.processed_count} of ${batch.total_rows} rows (${batch.error_count} validation errors)`;
+
+    document.getElementById("batch-kpi-strip").innerHTML = `
+      <div class="mini-kpi"><span>Rows Screened</span><strong>${batch.processed_count}</strong></div>
+      <div class="mini-kpi"><span>TB-Labelled Pattern</span><strong>${batch.tb_labelled_count}</strong></div>
+      <div class="mini-kpi"><span>Non-TB-Labelled</span><strong>${batch.non_tb_count}</strong></div>
+      <div class="mini-kpi"><span>Mean Score</span><strong>${batch.average_score_percent}%</strong></div>
+    `;
+
+    document.getElementById("batch-results-table").innerHTML = `
+      <table>
+        <thead>
+          <tr>
+            <th>Row</th><th>Cough (wks)</th><th>Cough</th><th>Fever</th><th>Night Sweats</th>
+            <th>Blood Sputum</th><th>Score</th><th>Class</th><th>Primary Driver</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${(batch.results || []).map((r) => `
+            <tr>
+              <td>#${r.row}</td>
+              <td>${r.inputs.cough_duration_weeks}</td>
+              <td>${r.inputs.cough_severity}</td>
+              <td>${r.inputs.fever}</td>
+              <td>${r.inputs.night_sweats}</td>
+              <td>${r.inputs.blood_in_sputum}</td>
+              <td><strong>${r.score_percent}%</strong></td>
+              <td><span class="badge ${r.prediction === 1 ? "badge-warn" : "badge-ok"}">${esc(r.class_label)}</span></td>
+              <td>${esc(r.top_driver)}</td>
+            </tr>
+          `).join("")}
+        </tbody>
+      </table>
+    `;
+  }
+
+  // ---------- History ----------
+  function renderHistoryTable() {
+    const wrap = document.getElementById("history-table-wrap");
+    const query = (document.getElementById("history-search").value || "").trim().toLowerCase();
+    const filter = document.getElementById("history-filter").value;
+
+    const filtered = state.history.filter((item) => {
+      if (filter !== "all" && String(item.prediction) !== filter) return false;
+      if (!query) return true;
+      return (
+        item.id.toLowerCase().includes(query) ||
+        (item.case_label || "").toLowerCase().includes(query) ||
+        (item.notes || "").toLowerCase().includes(query)
+      );
+    });
+
+    if (filtered.length === 0) {
+      wrap.innerHTML = `<div class="empty-state"><p class="muted-text">No matching screening records found.</p></div>`;
+      return;
+    }
+
+    wrap.innerHTML = `
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th><th>Timestamp</th><th>Case Label</th><th>Score</th><th>Class</th><th>Engine</th><th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${filtered.map((item) => `
+            <tr>
+              <td><code>${esc(item.id)}</code></td>
+              <td>${esc(formatTime(item.timestamp))}</td>
+              <td>${esc(item.case_label)}</td>
+              <td><strong>${item.score_percent}%</strong></td>
+              <td><span class="badge ${item.prediction === 1 ? "badge-warn" : "badge-ok"}">${esc(item.class_label)}</span></td>
+              <td><span class="muted-text small-text">${item.engine_mode === "random_forest" ? "Random Forest" : "Fuzzy Demo"}</span></td>
+              <td>
+                <div class="toolbar-row">
+                  <button type="button" class="btn btn-outline btn-sm hist-open-btn" data-id="${esc(item.id)}">Open</button>
+                  <button type="button" class="btn btn-ghost btn-sm hist-modal-btn" data-id="${esc(item.id)}">Quick View</button>
+                  <button type="button" class="btn btn-ghost btn-sm hist-del-btn" data-id="${esc(item.id)}" aria-label="Delete ${esc(item.id)}">✕</button>
+                </div>
+              </td>
+            </tr>
+          `).join("")}
+        </tbody>
+      </table>
+    `;
+
+    wrap.querySelectorAll(".hist-open-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const rec = state.history.find((h) => h.id === btn.dataset.id);
+        if (rec) {
+          state.currentResult = rec;
+          navigateTo("results");
+        }
+      });
+    });
+
+    wrap.querySelectorAll(".hist-modal-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const rec = state.history.find((h) => h.id === btn.dataset.id);
+        if (rec) openRecordModal(rec);
+      });
+    });
+
+    wrap.querySelectorAll(".hist-del-btn").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        try {
+          await api(`/api/history/${encodeURIComponent(btn.dataset.id)}`, { method: "DELETE" });
+          state.history = state.history.filter((h) => h.id !== btn.dataset.id);
+          renderSystemBadges();
+          renderOverview();
+          renderHistoryTable();
+          showToast("Record deleted.", "info");
+        } catch (err) {
+          showToast(err.message, "error");
+        }
+      });
+    });
+  }
+
+  function openRecordModal(rec) {
+    const dialog = document.getElementById("detail-modal");
+    document.getElementById("modal-title").textContent = `${rec.id} · ${rec.case_label}`;
+    document.getElementById("modal-body").innerHTML = `
+      <div class="results-meta-row">
+        <span class="badge ${rec.prediction === 1 ? "badge-warn" : "badge-ok"}">${esc(rec.class_label)} (${rec.score_percent}%)</span>
+        <span class="muted-text">${esc(formatTime(rec.timestamp))}</span>
+      </div>
+      ${rec.notes ? `<p><strong>Notes:</strong> ${esc(rec.notes)}</p>` : ""}
+      <h3>Submitted Inputs</h3>
+      <div class="vector-grid">
+        ${Object.entries(rec.inputs).map(([k, v]) => `<div class="vector-chip"><span>${esc(k)}</span><strong>${esc(v)}</strong></div>`).join("")}
+      </div>
+      <h3 style="margin-top:1rem;">Top Attribution Drivers</h3>
+      <ul class="clean-list">
+        ${(rec.contributions || []).slice(0, 6).map((c) => `<li><strong>${esc(c.label)}:</strong> ${c.impact >= 0 ? "+" : ""}${c.impact.toFixed(3)} (${esc(c.detail)})</li>`).join("")}
+      </ul>
+    `;
+    dialog.showModal();
+  }
+
+  // ---------- Model & Dataset Studio ----------
+  function renderModelInsights() {
+    if (!state.system) return;
+    const pkgs = state.system.packages || {};
+    document.getElementById("model-status-body").innerHTML = `
+      <ul class="clean-list">
+        <li><strong>Active Engine:</strong> ${esc(state.system.engine_label)}</li>
+        <li><strong>Random Forest Artifact:</strong> ${state.system.model_exists ? "Found (models/random_forest.joblib)" : "Not trained yet"}</li>
+        <li><strong>Dataset File:</strong> ${state.system.dataset_exists ? `Present (${state.system.dataset_rows} rows)` : "Not uploaded yet"}</li>
+        <li><strong>Python Packages:</strong> ${Object.entries(pkgs).map(([k, v]) => `${esc(k)}: ${v ? "✓" : "—"}`).join(" · ")}</li>
+      </ul>
+    `;
+
+    const metricsBody = document.getElementById("model-metrics-body");
+    const meta = state.system.metadata;
+    if (!meta || !meta.metrics) {
+      metricsBody.innerHTML = `<p class="muted-text">No trained Random Forest metrics found yet. Upload a verified dataset with <code>tb_label</code> (0/1) and click <strong>Train Random Forest</strong> (requires scikit-learn &amp; joblib), or use the Fuzzy Demo Engine immediately.</p>`;
+    } else {
+      const m = meta.metrics;
+      const cm = m.confusion_matrix || [[0, 0], [0, 0]];
+      metricsBody.innerHTML = `
+        <div class="batch-kpi-strip">
+          <div class="mini-kpi"><span>Accuracy</span><strong>${((m.accuracy || 0) * 100).toFixed(1)}%</strong></div>
+          <div class="mini-kpi"><span>Precision</span><strong>${((m.precision || 0) * 100).toFixed(1)}%</strong></div>
+          <div class="mini-kpi"><span>Recall</span><strong>${((m.recall || 0) * 100).toFixed(1)}%</strong></div>
+          <div class="mini-kpi"><span>F1 Score</span><strong>${((m.f1 || 0) * 100).toFixed(1)}%</strong></div>
+        </div>
+        <div>
+          <strong>Confusion Matrix (Test rows: ${m.test_rows ?? 0}${m.roc_auc !== undefined ? ` · ROC-AUC: ${m.roc_auc.toFixed(3)}` : ""})</strong>
+          <div class="cm-grid">
+            <div class="cm-cell"><span>True Neg (0→0)</span><strong>${cm[0]?.[0] ?? 0}</strong></div>
+            <div class="cm-cell"><span>False Pos (0→1)</span><strong>${cm[0]?.[1] ?? 0}</strong></div>
+            <div class="cm-cell"><span>False Neg (1→0)</span><strong>${cm[1]?.[0] ?? 0}</strong></div>
+            <div class="cm-cell"><span>True Pos (1→1)</span><strong>${cm[1]?.[1] ?? 0}</strong></div>
+          </div>
+        </div>
+      `;
+    }
+
+    document.getElementById("schema-table-wrap").innerHTML = `
+      <table>
+        <thead><tr><th>Column</th><th>Description</th><th>Type</th><th>Valid Range</th><th>Fuzzy Expanded</th></tr></thead>
+        <tbody>
+          ${(state.system.feature_schema || []).map((f) => `
+            <tr>
+              <td><code>${esc(f.name)}</code></td>
+              <td>${esc(f.label)}</td>
+              <td>${esc(f.type)}</td>
+              <td>${esc(f.range)}</td>
+              <td>${f.fuzzy ? "Yes (Low / Med / High)" : "Numeric direct"}</td>
+            </tr>
+          `).join("")}
+        </tbody>
+      </table>
+    `;
+  }
+
+  // ---------- Audit Log ----------
+  async function loadAuditLog() {
+    try {
+      const data = await api("/api/audit");
+      const wrap = document.getElementById("audit-log-list");
+      const entries = data.entries || [];
+      if (entries.length === 0) {
+        wrap.innerHTML = `<p class="muted-text">No audit events recorded yet.</p>`;
+        return;
+      }
+      wrap.innerHTML = entries.map((e) => `
+        <div class="audit-item">
+          <div class="audit-top">
+            <span>${esc(e.action)}</span>
+            <span class="audit-time">${esc(formatTime(e.timestamp))}</span>
+          </div>
+          <div class="muted-text small-text">${esc(e.detail)}</div>
+        </div>
+      `).join("");
+    } catch {
+      // ignore
+    }
+  }
+
+  // ---------- Event Wiring ----------
+  function wireEvents() {
+    document.getElementById("tab-login").addEventListener("click", () => switchAuthTab("login"));
+    document.getElementById("tab-register").addEventListener("click", () => switchAuthTab("register"));
+
+    document.querySelectorAll(".password-toggle").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const input = document.getElementById(btn.dataset.target);
+        const show = input.type === "password";
+        input.type = show ? "text" : "password";
+        btn.setAttribute("aria-pressed", String(show));
+        btn.textContent = show ? "Hide" : "Show";
+      });
+    });
+
+    document.getElementById("login-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const errBox = document.getElementById("login-error");
+      errBox.hidden = true;
+      const btn = document.getElementById("login-submit-btn");
+      btn.disabled = true;
+      try {
+        const email = document.getElementById("login-email").value.trim();
+        const password = document.getElementById("login-password").value;
+        const res = await api("/api/auth/login", { method: "POST", json: { email, password } });
+        showToast(`Welcome back, ${res.user.full_name}`, "success");
+        enterApp(res.user, res.token);
+      } catch (err) {
+        errBox.textContent = err.message;
+        errBox.hidden = false;
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    document.getElementById("register-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const errBox = document.getElementById("register-error");
+      errBox.hidden = true;
+      const btn = document.getElementById("register-submit-btn");
+      btn.disabled = true;
+      try {
+        const res = await api("/api/auth/register", {
+          method: "POST",
+          json: {
+            full_name: document.getElementById("reg-name").value.trim(),
+            role: document.getElementById("reg-role").value.trim(),
+            department: document.getElementById("reg-dept").value.trim(),
+            email: document.getElementById("reg-email").value.trim(),
+            password: document.getElementById("reg-password").value,
+          },
+        });
+        showToast(`Account created for ${res.user.full_name}`, "success");
+        enterApp(res.user, res.token);
+      } catch (err) {
+        errBox.textContent = err.message;
+        errBox.hidden = false;
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    document.getElementById("auth-theme-toggle").addEventListener("click", toggleThemeQuick);
+    document.getElementById("header-theme-toggle").addEventListener("click", toggleThemeQuick);
+
+    document.querySelectorAll(".theme-choice-card").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        applyTheme(btn.dataset.themeChoice, true);
+        showToast(`Theme updated to ${btn.dataset.themeChoice}`, "success");
+      });
+    });
+
+    document.getElementById("sidebar-logout-btn").addEventListener("click", handleLogout);
+    document.getElementById("header-logout-btn").addEventListener("click", handleLogout);
+    document.getElementById("settings-logout-btn").addEventListener("click", handleLogout);
+
+    document.querySelectorAll(".nav-item[data-page]").forEach((btn) => {
+      btn.addEventListener("click", () => navigateTo(btn.dataset.page));
+    });
+    document.querySelectorAll("[data-nav]").forEach((btn) => {
+      btn.addEventListener("click", () => navigateTo(btn.dataset.nav));
+    });
+    document.getElementById("quick-new-screening-btn").addEventListener("click", () => navigateTo("screening"));
+
+    document.getElementById("patient-guide-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const input = document.getElementById("patient-guide-question");
+      const question = input.value.trim();
+      if (!question) return;
+      askPatientGuide(question);
+      input.value = "";
+      input.focus();
+    });
+    document.querySelectorAll(".guide-prompt").forEach((btn) => {
+      btn.addEventListener("click", () => askPatientGuide(btn.dataset.question));
+    });
+    document.getElementById("show-demo-booking-btn").addEventListener("click", openDemoBookingPanel);
+    document.getElementById("hide-demo-booking-btn").addEventListener("click", () => {
+      document.getElementById("demo-booking-panel").hidden = true;
+      document.getElementById("demo-booking-status").hidden = true;
+    });
+    document.getElementById("demo-booking-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const provider = document.getElementById("demo-provider-select").selectedOptions[0].textContent;
+      const format = document.getElementById("demo-visit-select").selectedOptions[0].textContent;
+      const slot = document.getElementById("demo-slot-select").selectedOptions[0].textContent;
+      const status = document.getElementById("demo-booking-status");
+      status.textContent = `Demo preview: ${provider}; ${format}; ${slot}. No real appointment was booked, no doctor was contacted, and nothing was sent or saved.`;
+      status.hidden = false;
+    });
+
+    document.getElementById("mobile-menu-btn").addEventListener("click", openMobileDrawer);
+    document.getElementById("sidebar-close-btn").addEventListener("click", closeMobileDrawer);
+    document.getElementById("mobile-backdrop").addEventListener("click", closeMobileDrawer);
+
+    document.querySelectorAll(".chip-btn[data-weeks]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.getElementById("cough-duration").value = btn.dataset.weeks;
+      });
+    });
+
+    document.getElementById("reset-screening-btn").addEventListener("click", () => {
+      applyValuesToForm(
+        { cough_duration_weeks: 2, cough_severity: 1, fever: 0, night_sweats: 0, weight_loss: 0, blood_in_sputum: 0, fatigue: 1 },
+        ""
+      );
+      document.getElementById("case-label").value = "";
+      document.getElementById("case-notes").value = "";
+      showToast("Form reset to baseline values.", "info");
+    });
+
+    document.getElementById("screening-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const errBox = document.getElementById("screening-error");
+      errBox.hidden = true;
+      const btn = document.getElementById("run-screening-btn");
+      btn.disabled = true;
+      try {
+        const vals = getScreeningFormValues();
+        const res = await api("/api/screen", {
+          method: "POST",
+          json: {
+            ...vals,
+            case_label: document.getElementById("case-label").value,
+            notes: document.getElementById("case-notes").value,
+          },
+        });
+        state.currentResult = res.result;
+        state.history.unshift(res.result);
+        renderSystemBadges();
+        renderOverview();
+        renderHistoryTable();
+        showToast(`Screening ${res.result.id} complete (${res.result.score_percent}%)`, "success");
+        navigateTo("results");
+      } catch (err) {
+        errBox.textContent = err.message;
+        errBox.hidden = false;
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    document.getElementById("export-json-btn").addEventListener("click", () => {
+      if (!state.currentResult) return;
+      downloadFile(`${state.currentResult.id}_report.json`, JSON.stringify(state.currentResult, null, 2), "application/json");
+    });
+
+    document.getElementById("export-csv-btn").addEventListener("click", () => {
+      if (!state.currentResult) return;
+      const r = state.currentResult;
+      const cols = ["id", "case_label", "class_label", "score_percent", ...Object.keys(r.inputs)];
+      const vals = [r.id, `"${r.case_label.replaceAll('"', '""')}"`, `"${r.class_label}"`, r.score_percent, ...Object.values(r.inputs)];
+      downloadFile(`${r.id}_report.csv`, `${cols.join(",")}\n${vals.join(",")}\n`, "text/csv");
+    });
+
+    document.getElementById("print-report-btn").addEventListener("click", () => window.print());
+
+    document.getElementById("batch-upload-btn").addEventListener("click", async () => {
+      const errBox = document.getElementById("batch-error");
+      errBox.hidden = true;
+      const file = document.getElementById("batch-file-input").files?.[0];
+      if (!file) {
+        errBox.textContent = "Select a CSV file first.";
+        errBox.hidden = false;
+        return;
+      }
+      const fd = new FormData();
+      fd.append("file", file);
+      try {
+        const batch = await api("/api/batch/upload", { method: "POST", body: fd });
+        renderBatchResults(batch);
+        showToast(`Screened ${batch.processed_count} rows from ${batch.source}`, "success");
+      } catch (err) {
+        errBox.textContent = err.message;
+        errBox.hidden = false;
+      }
+    });
+
+    document.getElementById("batch-sample-btn").addEventListener("click", async () => {
+      const errBox = document.getElementById("batch-error");
+      errBox.hidden = true;
+      try {
+        const batch = await api("/api/batch/sample", { method: "POST" });
+        renderBatchResults(batch);
+        showToast(`Screened ${batch.processed_count} sample rows`, "success");
+      } catch (err) {
+        errBox.textContent = err.message;
+        errBox.hidden = false;
+      }
+    });
+
+    document.getElementById("batch-paste-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const errBox = document.getElementById("batch-error");
+      errBox.hidden = true;
+      try {
+        const batch = await api("/api/batch/text", {
+          method: "POST",
+          json: { csv_text: document.getElementById("batch-paste-text").value, source_name: "pasted_cohort.csv" },
+        });
+        renderBatchResults(batch);
+        showToast(`Screened ${batch.processed_count} pasted rows`, "success");
+      } catch (err) {
+        errBox.textContent = err.message;
+        errBox.hidden = false;
+      }
+    });
+
+    document.getElementById("batch-export-btn").addEventListener("click", () => {
+      if (!state.lastBatch || !state.lastBatch.results?.length) return;
+      const rows = state.lastBatch.results;
+      const keys = Object.keys(rows[0].inputs);
+      const header = ["row", ...keys, "score_percent", "class_label", "top_driver"].join(",");
+      const body = rows.map((r) => [r.row, ...keys.map((k) => r.inputs[k]), r.score_percent, `"${r.class_label}"`, `"${r.top_driver}"`].join(",")).join("\n");
+      downloadFile("batch_screening_results.csv", `${header}\n${body}\n`, "text/csv");
+    });
+
+    document.getElementById("history-search").addEventListener("input", renderHistoryTable);
+    document.getElementById("history-filter").addEventListener("change", renderHistoryTable);
+
+    document.getElementById("history-export-all-btn").addEventListener("click", () => {
+      if (!state.history.length) {
+        showToast("History is empty.", "info");
+        return;
+      }
+      const header = "id,timestamp,case_label,score_percent,class_label,engine_mode";
+      const body = state.history.map((r) => [r.id, formatTime(r.timestamp).replaceAll(",", ""), `"${r.case_label.replaceAll('"', '""')}"`, r.score_percent, `"${r.class_label}"`, r.engine_mode].join(",")).join("\n");
+      downloadFile("tb_screening_history.csv", `${header}\n${body}\n`, "text/csv");
+    });
+
+    document.getElementById("history-clear-btn").addEventListener("click", async () => {
+      if (!state.history.length) return;
+      try {
+        await api("/api/history", { method: "DELETE" });
+        state.history = [];
+        state.currentResult = null;
+        renderSystemBadges();
+        renderOverview();
+        renderHistoryTable();
+        showToast("Screening history cleared.", "success");
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    });
+
+    document.getElementById("upload-dataset-btn").addEventListener("click", async () => {
+      const file = document.getElementById("dataset-file-input").files?.[0];
+      const fb = document.getElementById("dataset-feedback");
+      if (!file) {
+        fb.textContent = "Choose a verified CSV file first.";
+        return;
+      }
+      const fd = new FormData();
+      fd.append("file", file);
+      try {
+        const res = await api("/api/dataset/upload", { method: "POST", body: fd });
+        fb.textContent = `Saved ${res.cleaned_rows} valid rows (class counts: ${JSON.stringify(res.class_counts)}).`;
+        showToast("Dataset validated and saved.", "success");
+        refreshAllWorkspaceData();
+      } catch (err) {
+        fb.textContent = `Validation failed: ${err.message}`;
+        showToast(err.message, "error");
+      }
+    });
+
+    document.getElementById("train-model-btn").addEventListener("click", async () => {
+      const fb = document.getElementById("dataset-feedback");
+      try {
+        fb.textContent = "Training Random Forest model...";
+        const res = await api("/api/model/train", { method: "POST" });
+        fb.textContent = `Model trained on ${res.metadata.training_rows} rows.`;
+        showToast("Random Forest model trained successfully!", "success");
+        refreshAllWorkspaceData();
+      } catch (err) {
+        fb.textContent = err.message;
+        showToast(err.message, "error");
+      }
+    });
+
+    document.getElementById("profile-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try {
+        const res = await api("/api/auth/profile", {
+          method: "PATCH",
+          json: {
+            full_name: document.getElementById("prof-name").value.trim(),
+            role: document.getElementById("prof-role").value.trim(),
+            department: document.getElementById("prof-dept").value.trim(),
+          },
+        });
+        state.user = res.user;
+        renderUserChrome();
+        loadAuditLog();
+        showToast("Profile updated.", "success");
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    });
+
+    document.getElementById("password-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try {
+        await api("/api/auth/password", {
+          method: "POST",
+          json: {
+            current_password: document.getElementById("curr-pass").value,
+            new_password: document.getElementById("new-pass").value,
+          },
+        });
+        e.target.reset();
+        loadAuditLog();
+        showToast("Password updated.", "success");
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    });
+
+    document.getElementById("refresh-audit-btn").addEventListener("click", loadAuditLog);
+  }
+
+  // ---------- Bootstrap ----------
+  async function init() {
+    syncThemeUI();
+    buildScreeningControls();
+    wireEvents();
+    loadDemoAccounts();
+
+    if (state.token) {
+      try {
+        const res = await api("/api/auth/me");
+        enterApp(res.user, state.token);
+      } catch {
+        clearSessionUI();
+      }
+    }
+  }
+
+  document.addEventListener("DOMContentLoaded", init);
+})();

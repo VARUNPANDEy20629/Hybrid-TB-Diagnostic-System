@@ -1,0 +1,898 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    try {
+      const savedTheme = localStorage.getItem("tb_color_scheme");
+      if (savedTheme === "light" || savedTheme === "dark") {
+        document.querySelector('meta[name="color-scheme"]').content = savedTheme;
+      }
+    } catch (_) {}
+  </script>
+  <title>PulmoFuzzy AI · Hybrid TB Research Interface</title>
+  <link rel="stylesheet" href="/static/styles.css?v=appointment-demo-2">
+</head>
+<body>
+  <!-- Live region for announcements -->
+  <div id="toast-region" class="toast-region" role="status" aria-live="polite" aria-atomic="true"></div>
+
+  <!-- AUTHENTICATION GATE -->
+  <section id="auth-view" class="auth-shell" aria-label="Authentication">
+    <div class="auth-hero">
+      <div class="auth-hero-top">
+        <div class="brand-badge">
+          <svg class="brand-icon" viewBox="0 0 32 32" aria-hidden="true">
+            <rect x="2" y="2" width="28" height="28" rx="8" fill="currentColor" opacity="0.14"/>
+            <path d="M16 7v9m0 0l-5.5 4.5M16 16l5.5 4.5M10.5 11.5C8 12.5 7 15.5 7 18.5c0 3.5 2 6 4.5 6 2 0 3.5-1.5 4.5-3.5m5.5-9.5C24 12.5 25 15.5 25 18.5c0 3.5-2 6-4.5 6-2 0-3.5-1.5-4.5-3.5" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span>PulmoFuzzy AI</span>
+        </div>
+        <button id="auth-theme-toggle" type="button" class="btn btn-ghost btn-sm theme-toggle-btn" aria-label="Toggle color theme">
+          <span class="theme-icon-sun" aria-hidden="true">☀</span>
+          <span class="theme-icon-moon" aria-hidden="true">☾</span>
+          <span class="theme-label-text">Theme</span>
+        </button>
+      </div>
+
+      <div class="auth-hero-content">
+        <span class="pill-tag">Research Prototype · v2.0</span>
+        <h1>Hybrid TB Diagnostic Research Platform</h1>
+        <p class="hero-subtitle">
+          An explainable symptom-modeling workspace combining triangular fuzzy membership representations,
+          Random Forest classification, and feature attribution analysis.
+        </p>
+
+        <div class="architecture-mini-grid">
+          <article class="mini-feature-card">
+            <div class="mini-step">01</div>
+            <h2>Fuzzy Membership Engine</h2>
+            <p>Transforms discrete 0–3 symptom severities into continuous Low, Medium, and High membership degrees.</p>
+          </article>
+          <article class="mini-feature-card">
+            <div class="mini-step">02</div>
+            <h2>Random Forest + Fallback</h2>
+            <p>Runs your trained Random Forest model with SHAP, or an interactive Fuzzy Demo Engine out of the box.</p>
+          </article>
+          <article class="mini-feature-card">
+            <div class="mini-step">03</div>
+            <h2>Batch &amp; Audit Ready</h2>
+            <p>Screen single cases or CSV cohorts, export structured reports, and track every session in real time.</p>
+          </article>
+        </div>
+      </div>
+
+      <div class="safety-callout">
+        <span class="safety-icon" aria-hidden="true">⚠</span>
+        <div>
+          <strong>Educational &amp; Research Use Only:</strong> Not a medical diagnosis or clinical decision tool.
+          Symptoms alone cannot confirm or exclude tuberculosis.
+        </div>
+      </div>
+    </div>
+
+    <div class="auth-panel">
+      <div class="auth-card">
+        <div class="auth-tabs" role="tablist" aria-label="Authentication mode">
+          <button id="tab-login" type="button" role="tab" aria-selected="true" aria-controls="login-form-wrap" class="auth-tab is-active">Sign In</button>
+          <button id="tab-register" type="button" role="tab" aria-selected="false" aria-controls="register-form-wrap" class="auth-tab">Create Account</button>
+        </div>
+
+        <!-- Login Form -->
+        <div id="login-form-wrap" role="tabpanel" aria-labelledby="tab-login">
+          <div class="auth-header">
+            <h2>Welcome back</h2>
+            <p>Sign in to access the screening lab, fuzzy visualizer, and session reports.</p>
+          </div>
+
+          <form id="login-form" class="stack-form" novalidate>
+            <div class="form-field">
+              <label for="login-email">Work or Research Email <span aria-hidden="true">*</span></label>
+              <input id="login-email" name="email" type="email" autocomplete="username" inputmode="email" placeholder="researcher@tb-lab.org" required>
+            </div>
+
+            <div class="form-field">
+              <label for="login-password">Password <span aria-hidden="true">*</span></label>
+              <div class="password-wrap">
+                <input id="login-password" name="password" type="password" autocomplete="current-password" minlength="6" placeholder="Enter your password" required>
+                <button type="button" class="password-toggle" data-target="login-password" aria-pressed="false" aria-label="Show password">Show</button>
+              </div>
+            </div>
+
+            <div id="login-error" class="form-error" role="alert" hidden></div>
+
+            <button id="login-submit-btn" type="submit" class="btn btn-primary btn-full">
+              Sign In to Workspace
+            </button>
+          </form>
+
+          <div class="demo-accounts-box">
+            <div class="demo-accounts-title">Quick Demo Credentials (One-Click Fill)</div>
+            <div id="demo-account-buttons" class="demo-account-grid"></div>
+          </div>
+        </div>
+
+        <!-- Register Form -->
+        <div id="register-form-wrap" role="tabpanel" aria-labelledby="tab-register" hidden>
+          <div class="auth-header">
+            <h2>Create researcher account</h2>
+            <p>Set up your profile to persist screening history, themes, and audit logs.</p>
+          </div>
+
+          <form id="register-form" class="stack-form" novalidate>
+            <div class="form-field">
+              <label for="reg-name">Full Name <span aria-hidden="true">*</span></label>
+              <input id="reg-name" name="full_name" type="text" autocomplete="name" minlength="2" placeholder="Dr. Maya Lin" required>
+            </div>
+
+            <div class="form-row-2">
+              <div class="form-field">
+                <label for="reg-role">Role</label>
+                <input id="reg-role" name="role" type="text" value="Researcher" placeholder="Researcher">
+              </div>
+              <div class="form-field">
+                <label for="reg-dept">Department</label>
+                <input id="reg-dept" name="department" type="text" value="Pulmonary AI Lab" placeholder="Lab / Unit">
+              </div>
+            </div>
+
+            <div class="form-field">
+              <label for="reg-email">Email Address <span aria-hidden="true">*</span></label>
+              <input id="reg-email" name="email" type="email" autocomplete="username" inputmode="email" placeholder="maya.lin@tb-lab.org" required>
+            </div>
+
+            <div class="form-field">
+              <label for="reg-password">Password (min 6 characters) <span aria-hidden="true">*</span></label>
+              <div class="password-wrap">
+                <input id="reg-password" name="password" type="password" autocomplete="new-password" minlength="6" placeholder="Create a secure password" required>
+                <button type="button" class="password-toggle" data-target="reg-password" aria-pressed="false" aria-label="Show password">Show</button>
+              </div>
+            </div>
+
+            <div id="register-error" class="form-error" role="alert" hidden></div>
+
+            <button id="register-submit-btn" type="submit" class="btn btn-primary btn-full">
+              Create Account &amp; Enter
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- MAIN AUTHENTICATED APPLICATION -->
+  <div id="app-shell" class="app-shell" hidden>
+    <div id="mobile-backdrop" class="mobile-backdrop" hidden></div>
+
+    <!-- Sidebar -->
+    <aside id="sidebar" class="sidebar" aria-label="Primary Navigation">
+      <div class="sidebar-header">
+        <div class="brand-badge">
+          <svg class="brand-icon" viewBox="0 0 32 32" aria-hidden="true">
+            <rect x="2" y="2" width="28" height="28" rx="8" fill="currentColor" opacity="0.14"/>
+            <path d="M16 7v9m0 0l-5.5 4.5M16 16l5.5 4.5M10.5 11.5C8 12.5 7 15.5 7 18.5c0 3.5 2 6 4.5 6 2 0 3.5-1.5 4.5-3.5m5.5-9.5C24 12.5 25 15.5 25 18.5c0 3.5-2 6-4.5 6-2 0-3.5-1.5-4.5-3.5" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <div>
+            <div class="brand-name">PulmoFuzzy AI</div>
+            <div class="brand-sub">TB Research Suite</div>
+          </div>
+        </div>
+        <button id="sidebar-close-btn" type="button" class="btn btn-ghost btn-icon mobile-only" aria-label="Close navigation">✕</button>
+      </div>
+
+      <nav class="sidebar-nav" aria-label="Workspace sections">
+        <div class="nav-group-label">Workspace</div>
+        <button type="button" class="nav-item is-active" data-page="overview">
+          <span class="nav-icon" aria-hidden="true">◈</span>
+          <span>Overview</span>
+        </button>
+        <button type="button" class="nav-item" data-page="screening">
+          <span class="nav-icon" aria-hidden="true">✚</span>
+          <span>TB Screening Lab</span>
+        </button>
+        <button type="button" class="nav-item" data-page="patient-guide">
+          <span class="nav-icon" aria-hidden="true">✦</span>
+          <span>Patient Q&amp;A Guide</span>
+        </button>
+        <button type="button" class="nav-item" data-page="results">
+          <span class="nav-icon" aria-hidden="true">◎</span>
+          <span>Prediction &amp; XAI</span>
+        </button>
+        <button type="button" class="nav-item" data-page="batch">
+          <span class="nav-icon" aria-hidden="true">▤</span>
+          <span>Batch CSV Screening</span>
+        </button>
+        <button type="button" class="nav-item" data-page="history">
+          <span class="nav-icon" aria-hidden="true">◷</span>
+          <span>Screening History</span>
+          <span id="nav-history-count" class="nav-badge">0</span>
+        </button>
+
+        <div class="nav-group-label">ML &amp; Governance</div>
+        <button type="button" class="nav-item" data-page="insights">
+          <span class="nav-icon" aria-hidden="true">◩</span>
+          <span>Model &amp; Dataset</span>
+        </button>
+        <button type="button" class="nav-item" data-page="settings">
+          <span class="nav-icon" aria-hidden="true">⚙</span>
+          <span>Profile &amp; Theme</span>
+        </button>
+        <button type="button" class="nav-item" data-page="about">
+          <span class="nav-icon" aria-hidden="true">ⓘ</span>
+          <span>Architecture &amp; Safety</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="user-mini-card">
+          <div id="sidebar-avatar" class="avatar-circle">EV</div>
+          <div class="user-mini-meta">
+            <div id="sidebar-user-name" class="user-mini-name">Dr. Elena Vance</div>
+            <div id="sidebar-user-role" class="user-mini-role">Principal Researcher</div>
+          </div>
+        </div>
+        <button id="sidebar-logout-btn" type="button" class="btn btn-outline btn-full btn-sm">
+          <span aria-hidden="true">↪</span> Sign Out
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Content Column -->
+    <div class="main-column">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="mobile-menu-btn" type="button" class="btn btn-ghost btn-icon mobile-only" aria-label="Open navigation">☰</button>
+          <div>
+            <h1 id="page-title" class="page-title">Overview Dashboard</h1>
+            <p id="page-subtitle" class="page-subtitle">Real-time hybrid screening metrics and system health</p>
+          </div>
+        </div>
+
+        <div class="topbar-actions">
+          <div id="engine-status-pill" class="status-pill" title="Active Inference Engine">
+            <span class="status-dot" aria-hidden="true"></span>
+            <span id="engine-status-text">Checking engine...</span>
+          </div>
+
+          <button id="header-theme-toggle" type="button" class="btn btn-outline btn-sm theme-toggle-btn" aria-label="Switch color theme">
+            <span class="theme-icon-sun" aria-hidden="true">☀</span>
+            <span class="theme-icon-moon" aria-hidden="true">☾</span>
+            <span id="header-theme-label">Theme</span>
+          </button>
+
+          <button id="quick-new-screening-btn" type="button" class="btn btn-primary btn-sm">
+            + New Screening
+          </button>
+
+          <button id="header-logout-btn" type="button" class="btn btn-ghost btn-sm" title="Sign out of session">
+            Sign Out
+          </button>
+        </div>
+      </header>
+
+      <!-- Persistent Concise Medical Safety Banner -->
+      <div class="clinical-ribbon" role="note">
+        <span class="ribbon-badge">⚠ Research Prototype</span>
+        <span class="ribbon-text">
+          Not a clinical diagnostic device. Outputs represent dataset/fuzzy patterns only — consult a qualified clinician for TB testing.
+        </span>
+        <button type="button" class="link-btn" data-nav="about">Read safety protocol →</button>
+      </div>
+
+      <main id="main-content" class="main-content">
+        <!-- PAGE 1: OVERVIEW -->
+        <section id="page-overview" class="page-section is-active" aria-labelledby="page-title">
+          <div class="kpi-grid">
+            <article class="kpi-card">
+              <div class="kpi-label">Screenings Run</div>
+              <div id="kpi-total" class="kpi-value">0</div>
+              <div class="kpi-foot">Saved in your workspace history</div>
+            </article>
+            <article class="kpi-card">
+              <div class="kpi-label">TB-Labelled Pattern</div>
+              <div id="kpi-flagged" class="kpi-value kpi-accent-warn">0</div>
+              <div class="kpi-foot">Cases scoring ≥ 50% pattern threshold</div>
+            </article>
+            <article class="kpi-card">
+              <div class="kpi-label">Inference Engine</div>
+              <div id="kpi-engine" class="kpi-value kpi-value-sm">Fuzzy Demo</div>
+              <div id="kpi-engine-sub" class="kpi-foot">25 fuzzy + raw features active</div>
+            </article>
+            <article class="kpi-card">
+              <div class="kpi-label">Verified Dataset</div>
+              <div id="kpi-dataset" class="kpi-value kpi-value-sm">Not Loaded</div>
+              <div id="kpi-dataset-sub" class="kpi-foot">Upload CSV in Model Studio</div>
+            </article>
+          </div>
+
+          <div class="grid-2-1">
+            <article class="panel">
+              <div class="panel-header">
+                <div>
+                  <h2>Screening Score Trajectory</h2>
+                  <p class="panel-desc">Recent model/fuzzy scores across your screening sessions</p>
+                </div>
+                <button type="button" class="btn btn-outline btn-sm" data-nav="screening">Run Screening</button>
+              </div>
+              <div id="overview-chart-wrap" class="chart-box"></div>
+            </article>
+
+            <article class="panel">
+              <div class="panel-header">
+                <div>
+                  <h2>Quick Launch</h2>
+                  <p class="panel-desc">Jump directly into key workflows</p>
+                </div>
+              </div>
+              <div class="quick-actions-list">
+                <button type="button" class="quick-action-card" data-nav="screening">
+                  <span class="qa-icon" aria-hidden="true">✚</span>
+                  <span>
+                    <strong>Single Case Screening</strong>
+                    <small>Interactive sliders + live fuzzy curve visualization</small>
+                  </span>
+                </button>
+                <button type="button" class="quick-action-card" data-nav="batch">
+                  <span class="qa-icon" aria-hidden="true">▤</span>
+                  <span>
+                    <strong>Batch CSV Cohort</strong>
+                    <small>Screen sample_patients.csv or upload your own CSV</small>
+                  </span>
+                </button>
+                <button type="button" class="quick-action-card" data-nav="insights">
+                  <span class="qa-icon" aria-hidden="true">◩</span>
+                  <span>
+                    <strong>Model &amp; Dataset Studio</strong>
+                    <small>Inspect schema, upload tb_dataset.csv, view metrics</small>
+                  </span>
+                </button>
+                <button type="button" class="quick-action-card" data-nav="settings">
+                  <span class="qa-icon" aria-hidden="true">◐</span>
+                  <span>
+                    <strong>Theme &amp; Profile</strong>
+                    <small>Switch Light / Dark / System mode &amp; audit trail</small>
+                  </span>
+                </button>
+              </div>
+            </article>
+          </div>
+
+          <article class="panel">
+            <div class="panel-header">
+              <div>
+                <h2>Recent Screenings</h2>
+                <p class="panel-desc">Click any entry to inspect its full fuzzy &amp; explainability report</p>
+              </div>
+              <button type="button" class="btn btn-ghost btn-sm" data-nav="history">View all history →</button>
+            </div>
+            <div id="overview-recent-table" class="table-wrap"></div>
+          </article>
+        </section>
+
+        <!-- PAGE 2: TB SCREENING LAB -->
+        <section id="page-screening" class="page-section" hidden>
+          <div class="panel preset-bar">
+            <div class="preset-bar-label">Sample Profiles:</div>
+            <div id="preset-buttons" class="preset-buttons"></div>
+            <button id="reset-screening-btn" type="button" class="btn btn-ghost btn-sm">↺ Reset</button>
+          </div>
+
+          <div class="grid-screening">
+            <article class="panel">
+              <div class="panel-header">
+                <div>
+                  <h2>Symptom Input Form</h2>
+                  <p class="panel-desc">Severity scale: 0 = None, 1 = Mild, 2 = Moderate, 3 = Severe</p>
+                </div>
+              </div>
+
+              <form id="screening-form" class="stack-form">
+                <div class="form-row-2">
+                  <div class="form-field">
+                    <label for="case-label">Case Reference / Label (Non-PII)</label>
+                    <input id="case-label" name="case_label" type="text" placeholder="e.g., Study-Case-042" maxlength="80">
+                  </div>
+                  <div class="form-field">
+                    <label for="cough-duration">Cough Duration (Weeks) <span aria-hidden="true">*</span></label>
+                    <input id="cough-duration" name="cough_duration_weeks" type="number" min="0" max="260" step="0.5" value="2.0" required>
+                    <div class="chip-row">
+                      <button type="button" class="chip-btn" data-weeks="0.5">0.5 wk</button>
+                      <button type="button" class="chip-btn" data-weeks="2">2 wks</button>
+                      <button type="button" class="chip-btn" data-weeks="4">4 wks</button>
+                      <button type="button" class="chip-btn" data-weeks="8">8 wks</button>
+                    </div>
+                  </div>
+                </div>
+
+                <fieldset class="symptom-fieldset">
+                  <legend>Clinical Symptom Severity Sliders (0–3)</legend>
+                  <div id="symptom-sliders-grid" class="sliders-grid"></div>
+                </fieldset>
+
+                <div class="form-field">
+                  <label for="case-notes">Research Notes (Optional)</label>
+                  <textarea id="case-notes" name="notes" rows="2" placeholder="Optional non-identifying research observation..."></textarea>
+                </div>
+
+                <div id="screening-error" class="form-error" role="alert" hidden></div>
+
+                <div class="form-actions">
+                  <button id="run-screening-btn" type="submit" class="btn btn-primary">
+                    Run Hybrid Screening &amp; Explainability
+                  </button>
+                  <button type="button" class="btn btn-outline" data-nav="batch">Switch to Batch CSV</button>
+                </div>
+              </form>
+            </article>
+
+            <aside class="panel fuzzy-live-panel" aria-label="Live Fuzzy Membership Preview">
+              <div class="panel-header">
+                <div>
+                  <h2>Live Fuzzy Membership</h2>
+                  <p class="panel-desc">Real-time Low / Medium / High activation curves</p>
+                </div>
+              </div>
+
+              <div class="form-field">
+                <label for="fuzzy-focus-select">Inspect Symptom Curve</label>
+                <select id="fuzzy-focus-select"></select>
+              </div>
+
+              <div id="fuzzy-curve-svg-wrap" class="svg-chart-wrap"></div>
+
+              <div class="fuzzy-bars-header">All 6 Symptom Fuzzy Activations</div>
+              <div id="fuzzy-live-bars" class="fuzzy-bars-list"></div>
+            </aside>
+          </div>
+        </section>
+
+        <!-- PATIENT Q&A GUIDE -->
+        <section id="page-patient-guide" class="page-section" hidden>
+          <article class="panel guide-intro">
+            <div class="guide-avatar" aria-hidden="true">✦</div>
+            <div>
+              <h2>Patient Q&amp;A Guide</h2>
+              <p class="panel-desc">Ask general questions about TB, testing, or preparing for a healthcare visit.</p>
+            </div>
+            <button id="show-demo-booking-btn" type="button" class="btn btn-outline btn-sm">View demo appointment slots</button>
+            <span class="pill-tag pill-muted">Educational guide</span>
+          </article>
+
+          <article id="demo-booking-panel" class="panel guide-booking-panel" hidden>
+            <div class="panel-header">
+              <div>
+                <h2>Demo Appointment Booking</h2>
+                <p class="panel-desc">Explore a sample booking flow with fictional providers and slots.</p>
+              </div>
+              <button id="hide-demo-booking-btn" type="button" class="btn btn-ghost btn-sm">Close</button>
+            </div>
+            <div class="guide-booking-notice" role="note">
+              <strong>Prototype only:</strong> No clinic or doctor is connected. These sample slots are not real availability.
+              Previewing a booking will not reserve an appointment or send information. For a real visit, contact your clinic directly.
+            </div>
+            <form id="demo-booking-form" class="stack-form">
+              <div class="form-row-2">
+                <div class="form-field">
+                  <label for="demo-provider-select">Sample provider</label>
+                  <select id="demo-provider-select">
+                    <option value="pulmonary">Demo pulmonary clinician</option>
+                    <option value="primary-care">Demo primary-care clinician</option>
+                  </select>
+                </div>
+                <div class="form-field">
+                  <label for="demo-visit-select">Visit format</label>
+                  <select id="demo-visit-select">
+                    <option value="in-person">In person (sample)</option>
+                    <option value="video">Video visit (sample)</option>
+                  </select>
+                </div>
+              </div>
+              <div class="form-field">
+                <label for="demo-slot-select">Sample time slot</label>
+                <select id="demo-slot-select">
+                  <option value="morning">Weekday morning · sample only</option>
+                  <option value="afternoon">Weekday afternoon · sample only</option>
+                  <option value="evening">Weekday evening · sample only</option>
+                </select>
+              </div>
+              <div class="form-actions">
+                <button type="submit" class="btn btn-primary">Preview demo booking</button>
+              </div>
+            </form>
+            <p id="demo-booking-status" class="guide-booking-status" role="status" aria-live="polite" hidden></p>
+          </article>
+
+          <article class="panel guide-panel">
+            <div id="guide-chat-log" class="guide-chat-log" role="log" aria-label="Conversation with the patient guide" aria-live="polite" aria-relevant="additions">
+              <div class="guide-message">
+                <span class="guide-message-label">Patient Guide</span>
+                <p>Hello. I can share general information about tuberculosis and help you prepare questions for a healthcare professional. I can't diagnose symptoms or recommend treatment. What would you like to know?</p>
+              </div>
+            </div>
+
+            <div class="guide-suggestions" aria-label="Suggested questions">
+              <button type="button" class="chip-btn guide-prompt" data-question="How does TB spread?">How does TB spread?</button>
+              <button type="button" class="chip-btn guide-prompt" data-question="What tests might a clinician use for TB?">What tests might a clinician use?</button>
+              <button type="button" class="chip-btn guide-prompt" data-question="How can I prepare for a doctor's appointment?">Prepare for an appointment</button>
+              <button type="button" class="chip-btn guide-prompt" data-question="What are common TB symptoms?">Common TB symptoms</button>
+            </div>
+
+            <form id="patient-guide-form" class="guide-compose">
+              <label class="sr-only" for="patient-guide-question">Your general health question</label>
+              <textarea id="patient-guide-question" rows="2" maxlength="500" placeholder="Type a general question (up to 500 characters)..." required></textarea>
+              <button id="patient-guide-submit" type="submit" class="btn btn-primary">Ask guide</button>
+            </form>
+            <p class="guide-privacy muted-text small-text">This local guide uses topic matching. Your message stays in this browser and is not saved or sent to an AI service. Please don't include names or other identifying details.</p>
+          </article>
+
+          <article class="panel guide-safety" role="note">
+            <strong>For urgent symptoms</strong>
+            <p>If someone has severe trouble breathing, severe chest pain, is fainting or unresponsive, or is coughing up a large amount of blood, contact local emergency services now. This guide cannot assess emergencies.</p>
+          </article>
+        </section>
+
+        <!-- PAGE 3: PREDICTION RESULTS & XAI -->
+        <section id="page-results" class="page-section" hidden>
+          <div id="results-empty-state" class="panel empty-state">
+            <div class="empty-icon" aria-hidden="true">◎</div>
+            <h2>No Active Screening Result Yet</h2>
+            <p>Run a screening case from the TB Screening Lab or select a past record from History to inspect its fuzzy vector and feature attributions.</p>
+            <button type="button" class="btn btn-primary" data-nav="screening">Open TB Screening Lab</button>
+          </div>
+
+          <div id="results-content" hidden>
+            <div class="panel results-hero-panel">
+              <div class="results-gauge-col">
+                <div id="result-gauge-svg" class="gauge-wrap"></div>
+              </div>
+              <div class="results-summary-col">
+                <div class="results-meta-row">
+                  <span id="result-id-badge" class="pill-tag">SCR-0000</span>
+                  <span id="result-engine-badge" class="pill-tag pill-muted">Engine</span>
+                  <span id="result-time-label" class="muted-text"></span>
+                </div>
+                <h2 id="result-case-title">Research Screening Case</h2>
+                <div id="result-class-banner" class="class-banner"></div>
+                <p id="result-disclaimer" class="muted-text small-text"></p>
+                <div class="results-actions">
+                  <button id="export-json-btn" type="button" class="btn btn-outline btn-sm">⬇ Export JSON</button>
+                  <button id="export-csv-btn" type="button" class="btn btn-outline btn-sm">⬇ Export CSV</button>
+                  <button id="print-report-btn" type="button" class="btn btn-outline btn-sm">⎙ Print Report</button>
+                  <button type="button" class="btn btn-primary btn-sm" data-nav="screening">New Screening</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="grid-2">
+              <article class="panel">
+                <div class="panel-header">
+                  <div>
+                    <h2>Feature Attribution (Waterfall)</h2>
+                    <p id="result-xai-method" class="panel-desc">Positive vs negative score drivers</p>
+                  </div>
+                </div>
+                <div id="result-waterfall-wrap" class="waterfall-list"></div>
+              </article>
+
+              <article class="panel">
+                <div class="panel-header">
+                  <div>
+                    <h2>Fuzzy Membership Breakdown</h2>
+                    <p class="panel-desc">Low / Medium / High degrees computed by fuzzy_engine.py</p>
+                  </div>
+                </div>
+                <div id="result-fuzzy-table" class="table-wrap"></div>
+              </article>
+            </div>
+
+            <article class="panel">
+              <details>
+                <summary class="details-summary">Inspect Complete Engineered Feature Vector (Raw + Fuzzy Features)</summary>
+                <div id="result-vector-grid" class="vector-grid"></div>
+              </details>
+            </article>
+          </div>
+        </section>
+
+        <!-- PAGE 4: BATCH CSV SCREENING -->
+        <section id="page-batch" class="page-section" hidden>
+          <div class="grid-2">
+            <article class="panel">
+              <div class="panel-header">
+                <div>
+                  <h2>Upload Cohort CSV</h2>
+                  <p class="panel-desc">Required columns: cough_duration_weeks and 6 severity scores (0–3)</p>
+                </div>
+              </div>
+              <div class="batch-upload-box">
+                <input id="batch-file-input" type="file" accept=".csv" class="file-input-styled">
+                <div class="form-actions">
+                  <button id="batch-upload-btn" type="button" class="btn btn-primary">Process Uploaded CSV</button>
+                  <button id="batch-sample-btn" type="button" class="btn btn-outline">Run sample_patients.csv</button>
+                  <a href="/api/dataset/template" download="tb_dataset_template.csv" class="btn btn-ghost">⬇ Template CSV</a>
+                </div>
+              </div>
+              <div id="batch-error" class="form-error" role="alert" hidden></div>
+            </article>
+
+            <article class="panel">
+              <div class="panel-header">
+                <div>
+                  <h2>Or Paste CSV Rows Directly</h2>
+                  <p class="panel-desc">Quickly test multiple synthetic rows without creating a file</p>
+                </div>
+              </div>
+              <form id="batch-paste-form" class="stack-form">
+                <textarea id="batch-paste-text" rows="5" spellcheck="false">cough_duration_weeks,cough_severity,fever,night_sweats,weight_loss,blood_in_sputum,fatigue
+1,1,0,0,0,0,1
+3,2,1,2,1,0,2
+6,3,2,3,2,2,3</textarea>
+                <button type="submit" class="btn btn-outline">Run Pasted CSV Rows</button>
+              </form>
+            </article>
+          </div>
+
+          <article id="batch-results-panel" class="panel" hidden>
+            <div class="panel-header">
+              <div>
+                <h2 id="batch-results-title">Batch Results</h2>
+                <p id="batch-results-subtitle" class="panel-desc"></p>
+              </div>
+              <button id="batch-export-btn" type="button" class="btn btn-outline btn-sm">⬇ Download Results CSV</button>
+            </div>
+            <div id="batch-kpi-strip" class="batch-kpi-strip"></div>
+            <div id="batch-results-table" class="table-wrap"></div>
+          </article>
+        </section>
+
+        <!-- PAGE 5: SCREENING HISTORY -->
+        <section id="page-history" class="page-section" hidden>
+          <article class="panel">
+            <div class="panel-header">
+              <div>
+                <h2>Screening History Archive</h2>
+                <p class="panel-desc">Filter, inspect, export, or manage your saved screening sessions</p>
+              </div>
+              <div class="toolbar-row">
+                <button id="history-export-all-btn" type="button" class="btn btn-outline btn-sm">⬇ Export All CSV</button>
+                <button id="history-clear-btn" type="button" class="btn btn-danger-outline btn-sm">Clear History</button>
+              </div>
+            </div>
+
+            <search class="search-toolbar">
+              <input id="history-search" type="search" placeholder="Search by ID, case label, or notes...">
+              <select id="history-filter" aria-label="Filter by predicted class">
+                <option value="all">All Results</option>
+                <option value="1">TB-labelled class only</option>
+                <option value="0">Non-TB-labelled class only</option>
+              </select>
+            </search>
+
+            <div id="history-table-wrap" class="table-wrap"></div>
+          </article>
+        </section>
+
+        <!-- PAGE 6: MODEL & DATASET STUDIO -->
+        <section id="page-insights" class="page-section" hidden>
+          <div class="grid-2">
+            <article class="panel">
+              <div class="panel-header">
+                <div>
+                  <h2>Model &amp; Runtime Status</h2>
+                  <p class="panel-desc">Environment inspection for Random Forest &amp; SHAP artifacts</p>
+                </div>
+              </div>
+              <div id="model-status-body"></div>
+            </article>
+
+            <article class="panel">
+              <div class="panel-header">
+                <div>
+                  <h2>Dataset Upload &amp; Training</h2>
+                  <p class="panel-desc">Validate a verified CSV into data/raw/tb_dataset.csv and train</p>
+                </div>
+              </div>
+              <div class="stack-form">
+                <div class="form-field">
+                  <label for="dataset-file-input">Verified Training CSV (must include tb_label 0/1)</label>
+                  <input id="dataset-file-input" type="file" accept=".csv" class="file-input-styled">
+                </div>
+                <div class="form-actions">
+                  <button id="upload-dataset-btn" type="button" class="btn btn-outline">Validate &amp; Save Dataset</button>
+                  <button id="train-model-btn" type="button" class="btn btn-primary">Train Random Forest</button>
+                </div>
+                <div id="dataset-feedback" class="muted-text small-text"></div>
+              </div>
+            </article>
+          </div>
+
+          <article id="model-metrics-panel" class="panel">
+            <div class="panel-header">
+              <div>
+                <h2>Held-Out Evaluation Metrics</h2>
+                <p class="panel-desc">Experimental metrics from models/metadata.json (not clinical validation)</p>
+              </div>
+            </div>
+            <div id="model-metrics-body"></div>
+          </article>
+
+          <article class="panel">
+            <div class="panel-header">
+              <div>
+                <h2>Documented Feature Schema</h2>
+                <p class="panel-desc">Expected fields defined in config.py</p>
+              </div>
+            </div>
+            <div id="schema-table-wrap" class="table-wrap"></div>
+          </article>
+        </section>
+
+        <!-- PAGE 7: PROFILE, THEME & AUDIT LOG -->
+        <section id="page-settings" class="page-section" hidden>
+          <div class="grid-2">
+            <article class="panel">
+              <div class="panel-header">
+                <div>
+                  <h2>Appearance &amp; Theme</h2>
+                  <p class="panel-desc">Choose Light, Dark, or follow your operating system automatically</p>
+                </div>
+              </div>
+              <div class="theme-cards-grid" role="radiogroup" aria-label="Color theme preference">
+                <button type="button" class="theme-choice-card" data-theme-choice="system">
+                  <span class="theme-preview theme-preview-system" aria-hidden="true">◐</span>
+                  <strong>System Default</strong>
+                  <small id="system-theme-status">Follows OS setting</small>
+                </button>
+                <button type="button" class="theme-choice-card" data-theme-choice="light">
+                  <span class="theme-preview theme-preview-light" aria-hidden="true">☀</span>
+                  <strong>Light Mode</strong>
+                  <small>High-clarity clinical daylight</small>
+                </button>
+                <button type="button" class="theme-choice-card" data-theme-choice="dark">
+                  <span class="theme-preview theme-preview-dark" aria-hidden="true">☾</span>
+                  <strong>Dark Mode</strong>
+                  <small>Low-glare obsidian lab theme</small>
+                </button>
+              </div>
+            </article>
+
+            <article class="panel">
+              <div class="panel-header">
+                <div>
+                  <h2>Profile Details</h2>
+                  <p class="panel-desc">Manage your researcher identity and session</p>
+                </div>
+              </div>
+              <form id="profile-form" class="stack-form">
+                <div class="form-field">
+                  <label for="prof-email">Email</label>
+                  <input id="prof-email" type="email" disabled>
+                </div>
+                <div class="form-field">
+                  <label for="prof-name">Full Name</label>
+                  <input id="prof-name" type="text" required minlength="2">
+                </div>
+                <div class="form-row-2">
+                  <div class="form-field">
+                    <label for="prof-role">Role</label>
+                    <input id="prof-role" type="text">
+                  </div>
+                  <div class="form-field">
+                    <label for="prof-dept">Department</label>
+                    <input id="prof-dept" type="text">
+                  </div>
+                </div>
+                <button type="submit" class="btn btn-primary">Save Profile</button>
+              </form>
+            </article>
+          </div>
+
+          <div class="grid-2">
+            <article class="panel">
+              <div class="panel-header">
+                <div>
+                  <h2>Security &amp; Password</h2>
+                  <p class="panel-desc">Update your account password or terminate your active session</p>
+                </div>
+              </div>
+              <form id="password-form" class="stack-form">
+                <div class="form-field">
+                  <label for="curr-pass">Current Password</label>
+                  <input id="curr-pass" type="password" autocomplete="current-password" required>
+                </div>
+                <div class="form-field">
+                  <label for="new-pass">New Password (min 6 chars)</label>
+                  <input id="new-pass" type="password" autocomplete="new-password" minlength="6" required>
+                </div>
+                <div class="form-actions">
+                  <button type="submit" class="btn btn-outline">Update Password</button>
+                  <button id="settings-logout-btn" type="button" class="btn btn-danger-outline">Sign Out Now</button>
+                </div>
+              </form>
+            </article>
+
+            <article class="panel">
+              <div class="panel-header">
+                <div>
+                  <h2>Session Audit Trail</h2>
+                  <p class="panel-desc">Recent authentication, screening, and configuration events</p>
+                </div>
+                <button id="refresh-audit-btn" type="button" class="btn btn-ghost btn-sm">↻ Refresh</button>
+              </div>
+              <div id="audit-log-list" class="audit-list"></div>
+            </article>
+          </div>
+        </section>
+
+        <!-- PAGE 8: ABOUT & SAFETY -->
+        <section id="page-about" class="page-section" hidden>
+          <article class="panel">
+            <div class="panel-header">
+              <div>
+                <h2>Hybrid Architecture Overview</h2>
+                <p class="panel-desc">How raw symptoms flow through fuzzy representation, classification, and XAI</p>
+              </div>
+            </div>
+            <div class="pipeline-diagram">
+              <div class="pipe-node">
+                <div class="pipe-step">Stage 1</div>
+                <h3>Validated Input</h3>
+                <p>7 documented clinical inputs validated via <code>validation.py</code> (0–3 severity + duration weeks).</p>
+              </div>
+              <div class="pipe-arrow" aria-hidden="true">→</div>
+              <div class="pipe-node">
+                <div class="pipe-step">Stage 2</div>
+                <h3>Fuzzy Engine</h3>
+                <p>18 continuous Low, Medium, High memberships generated via <code>fuzzy_engine.py</code>.</p>
+              </div>
+              <div class="pipe-arrow" aria-hidden="true">→</div>
+              <div class="pipe-node">
+                <div class="pipe-step">Stage 3</div>
+                <h3>RF + Explainability</h3>
+                <p>Random Forest classification + SHAP TreeExplainer (or transparent Fuzzy Demo Engine).</p>
+              </div>
+            </div>
+          </article>
+
+          <div class="grid-2">
+            <article class="panel">
+              <h2>Medical Safety &amp; Limitations</h2>
+              <ul class="clean-list">
+                <li><strong>Not a diagnostic device:</strong> This interface must never be used to diagnose, rule out, triage, or treat tuberculosis.</li>
+                <li><strong>Clinical testing required:</strong> Definitive TB diagnosis requires qualified clinical evaluation and laboratory/microbiological testing (e.g., sputum molecular testing, culture, imaging).</li>
+                <li><strong>No PII:</strong> Do not enter personally identifiable patient names, national IDs, or medical record numbers.</li>
+                <li><strong>Dataset dependency:</strong> Model outputs reflect patterns in training data and can be biased or uncalibrated on new populations.</li>
+              </ul>
+            </article>
+
+            <article class="panel">
+              <h2>Fuzzy Membership Definitions</h2>
+              <ul class="clean-list">
+                <li><strong>Low:</strong> <code>max(0, min(1, (2 - x) / 2))</code> — full at 0, fades to 0 at 2.</li>
+                <li><strong>Medium:</strong> <code>max(0, min(x / 1.5, (3 - x) / 1.5))</code> — triangular peak at 1.5.</li>
+                <li><strong>High:</strong> <code>max(0, min(1, (x - 1) / 2))</code> — starts at 1, reaches 1.0 at 3.</li>
+                <li><strong>Compatibility:</strong> Shares <code>config.py</code> and <code>src/</code> identically with the Streamlit entry point.</li>
+              </ul>
+            </article>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Native Modal Dialog for History Detail & Confirmations -->
+  <dialog id="detail-modal" class="modal-dialog" closedby="any">
+    <div class="modal-head">
+      <h2 id="modal-title">Screening Details</h2>
+      <form method="dialog">
+        <button type="submit" class="btn btn-ghost btn-icon" aria-label="Close modal">✕</button>
+      </form>
+    </div>
+    <div id="modal-body" class="modal-body"></div>
+  </dialog>
+
+  <script src="/static/app.js?v=appointment-demo-2" defer></script>
+</body>
+</html>

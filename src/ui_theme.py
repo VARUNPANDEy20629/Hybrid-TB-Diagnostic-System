@@ -1,0 +1,223 @@
+import streamlit as st
+
+from src.auth_service import (
+    authenticate_token,
+    list_demo_accounts,
+    login_user,
+    logout_token,
+    register_user,
+    update_user_profile,
+)
+from src.web_service import get_system_status, log_audit
+
+
+def init_session_defaults() -> None:
+    if "theme" not in st.session_state:
+        st.session_state["theme"] = "dark"
+    if "auth_token" not in st.session_state:
+        st.session_state["auth_token"] = None
+    if "current_user" not in st.session_state:
+        st.session_state["current_user"] = None
+    if "latest_result" not in st.session_state:
+        st.session_state["latest_result"] = None
+
+
+def apply_theme_css() -> None:
+    is_dark = st.session_state.get("theme", "dark") == "dark"
+    if is_dark:
+        bg = "#0b111b"
+        surface = "#111a28"
+        elevated = "#162235"
+        text = "#f1f5f9"
+        muted = "#94a3b8"
+        border = "#233349"
+        accent = "#38bdf8"
+        warn_bg = "rgba(251, 191, 36, 0.14)"
+        warn_fg = "#fbbf24"
+    else:
+        bg = "#f3f6fa"
+        surface = "#ffffff"
+        elevated = "#f8fafd"
+        text = "#0f172a"
+        muted = "#64748b"
+        border = "#dbe4ef"
+        accent = "#0d6efd"
+        warn_bg = "rgba(217, 119, 6, 0.10)"
+        warn_fg = "#b45309"
+
+    st.markdown(
+        f"""
+        <style>
+        .stApp {{
+            background-color: {bg};
+            color: {text};
+        }}
+        section[data-testid="stSidebar"] {{
+            background-color: {surface};
+            border-right: 1px solid {border};
+        }}
+        .tb-card {{
+            background: {surface};
+            border: 1px solid {border};
+            border-radius: 12px;
+            padding: 1.1rem 1.25rem;
+            margin-bottom: 0.9rem;
+        }}
+        .tb-kpi {{
+            background: {elevated};
+            border: 1px solid {border};
+            border-radius: 10px;
+            padding: 0.9rem 1rem;
+        }}
+        .tb-kpi-label {{
+            font-size: 0.8rem;
+            color: {muted};
+            font-weight: 600;
+        }}
+        .tb-kpi-val {{
+            font-size: 1.5rem;
+            font-weight: 800;
+            color: {text};
+        }}
+        .tb-safety-ribbon {{
+            background: {warn_bg};
+            border: 1px solid {warn_fg};
+            color: {text};
+            border-radius: 10px;
+            padding: 0.7rem 1rem;
+            margin-bottom: 1rem;
+            font-size: 0.88rem;
+        }}
+        .tb-badge {{
+            display: inline-block;
+            padding: 0.2rem 0.6rem;
+            border-radius: 999px;
+            font-size: 0.78rem;
+            font-weight: 700;
+            background: rgba(56, 189, 248, 0.15);
+            color: {accent};
+        }}
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
+def render_safety_ribbon() -> None:
+    st.markdown(
+        """
+        <div class="tb-safety-ribbon">
+          <strong>⚠ Research Prototype Only:</strong>
+          Not a clinical diagnostic device. Outputs reflect dataset/fuzzy patterns only — consult a qualified clinician for TB testing.
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
+def render_sidebar_controls() -> None:
+    user = st.session_state.get("current_user")
+    status = get_system_status()
+    with st.sidebar:
+        st.markdown("### PulmoFuzzy AI")
+        st.caption(status["engine_label"])
+
+        theme_choice = st.radio(
+            "Color Theme",
+            options=["dark", "light"],
+            index=0 if st.session_state.get("theme", "dark") == "dark" else 1,
+            format_func=lambda m: "☾ Dark Mode" if m == "dark" else "☀ Light Mode",
+            horizontal=True,
+            key="sidebar_theme_radio",
+        )
+        if theme_choice != st.session_state.get("theme"):
+            st.session_state["theme"] = theme_choice
+            if user:
+                try:
+                    st.session_state["current_user"] = update_user_profile(
+                        user["email"], theme=theme_choice
+                    )
+                except Exception:
+                    pass
+            st.rerun()
+
+        if user:
+            st.divider()
+            st.markdown(f"**{user['full_name']}**")
+            st.caption(f"{user['role']} · {user['department']}")
+            if st.button("Sign Out", use_container_width=True, type="secondary"):
+                logout_token(st.session_state.get("auth_token"))
+                log_audit(user["email"], "Sign Out (Streamlit)", "Session closed", category="auth")
+                st.session_state["auth_token"] = None
+                st.session_state["current_user"] = None
+                st.session_state["latest_result"] = None
+                st.rerun()
+
+
+def require_auth_gate() -> dict:
+    init_session_defaults()
+    token = st.session_state.get("auth_token")
+    user = authenticate_token(token) if token else None
+    st.session_state["current_user"] = user
+    apply_theme_css()
+
+    if user:
+        render_sidebar_controls()
+        return user
+
+    render_sidebar_controls()
+    st.title("PulmoFuzzy AI · Hybrid TB Research Platform")
+    st.caption("Fuzzy Symptom Representation • Random Forest • Explainable AI")
+    render_safety_ribbon()
+
+    tab_login, tab_register = st.tabs(["Sign In", "Create Account"])
+    with tab_login:
+        with st.form("st_login_form"):
+            email = st.text_input("Email", placeholder="researcher@tb-lab.org")
+            password = st.text_input("Password", type="password")
+            submitted = st.form_submit_button("Sign In", type="primary", use_container_width=True)
+        if submitted:
+            try:
+                res = login_user(email, password)
+                st.session_state["auth_token"] = res["token"]
+                st.session_state["current_user"] = res["user"]
+                if res["user"].get("theme") in {"dark", "light"}:
+                    st.session_state["theme"] = res["user"]["theme"]
+                log_audit(res["user"]["email"], "Sign In (Streamlit)", "Authenticated", category="auth")
+                st.rerun()
+            except ValueError as exc:
+                st.error(str(exc))
+
+        st.markdown("#### Quick Demo Login")
+        cols = st.columns(2)
+        for idx, acc in enumerate(list_demo_accounts()):
+            with cols[idx % 2]:
+                if st.button(f"Sign in as {acc['name']}", key=f"demo_st_{idx}", use_container_width=True):
+                    res = login_user(acc["email"], acc["password"])
+                    st.session_state["auth_token"] = res["token"]
+                    st.session_state["current_user"] = res["user"]
+                    log_audit(res["user"]["email"], "Demo Sign In (Streamlit)", "Authenticated", category="auth")
+                    st.rerun()
+
+    with tab_register:
+        with st.form("st_reg_form"):
+            full_name = st.text_input("Full Name", placeholder="Dr. Maya Lin")
+            c1, c2 = st.columns(2)
+            with c1:
+                role = st.text_input("Role", value="Researcher")
+            with c2:
+                dept = st.text_input("Department", value="Pulmonary AI Lab")
+            reg_email = st.text_input("Email Address")
+            reg_pass = st.text_input("Password (min 6 chars)", type="password")
+            reg_submit = st.form_submit_button("Create Account & Sign In", type="primary", use_container_width=True)
+        if reg_submit:
+            try:
+                res = register_user(reg_email, reg_pass, full_name, role=role, department=dept)
+                st.session_state["auth_token"] = res["token"]
+                st.session_state["current_user"] = res["user"]
+                log_audit(res["user"]["email"], "Register (Streamlit)", "Account created", category="auth")
+                st.rerun()
+            except ValueError as exc:
+                st.error(str(exc))
+
+    st.stop()

@@ -1,0 +1,11 @@
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.DS_Store
+.streamlit/secrets.toml
+models/*.joblib
+models/*.pkl
+reports/
+data/raw/tb_dataset.csv
+data/processed/*.csv
