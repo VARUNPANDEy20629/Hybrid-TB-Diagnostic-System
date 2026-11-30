@@ -12,7 +12,6 @@
 [![Status](https://img.shields.io/badge/status-research%20prototype-orange)](#-medical-safety-notice)
 
 </div>
-
 ---
 
 > [!CAUTION]
