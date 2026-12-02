@@ -8,6 +8,7 @@ MODEL_DIR = PROJECT_ROOT / "models"
 MODEL_PATH = MODEL_DIR / "random_forest.joblib"
 METADATA_PATH = MODEL_DIR / "metadata.json"
 REPORT_DIR = PROJECT_ROOT / "reports"
+XRAY_UPLOAD_DIR = PROJECT_ROOT / "data" / "uploads" / "xrays"
 
 # Values are expected to be severity scores from 0 (none) to 3 (severe).
 SEVERITY_FEATURES = [

@@ -143,8 +143,9 @@ def render_sidebar_controls() -> None:
 
         if user:
             st.divider()
+            portal_label = "Doctor Portal" if user.get("account_type") == "doctor" else "User Portal"
             st.markdown(f"**{user['full_name']}**")
-            st.caption(f"{user['role']} · {user['department']}")
+            st.caption(f"{portal_label} · {user['role']}")
             if st.button("Sign Out", use_container_width=True, type="secondary"):
                 logout_token(st.session_state.get("auth_token"))
                 log_audit(user["email"], "Sign Out (Streamlit)", "Session closed", category="auth")
@@ -170,20 +171,31 @@ def require_auth_gate() -> dict:
     st.caption("Fuzzy Symptom Representation • Random Forest • Explainable AI")
     render_safety_ribbon()
 
-    tab_login, tab_register = st.tabs(["Sign In", "Create Account"])
+    tab_login, tab_register = st.tabs(["Sign In (User / Doctor)", "Create Account"])
     with tab_login:
+        login_portal = st.radio(
+            "Select Login Portal",
+            options=["user", "doctor"],
+            format_func=lambda p: "User Login (Upload X-Ray & Track)" if p == "user" else "Doctor Login (Inspect Patient X-Rays)",
+            horizontal=True,
+            key="st_login_portal_radio",
+        )
         with st.form("st_login_form"):
-            email = st.text_input("Email", placeholder="researcher@tb-lab.org")
+            email = st.text_input(
+                "Email",
+                placeholder="doctor@tb-lab.org" if login_portal == "doctor" else "user@tb-lab.org",
+            )
             password = st.text_input("Password", type="password")
-            submitted = st.form_submit_button("Sign In", type="primary", use_container_width=True)
+            btn_label = "Sign In as Doctor" if login_portal == "doctor" else "Sign In as User"
+            submitted = st.form_submit_button(btn_label, type="primary", use_container_width=True)
         if submitted:
             try:
-                res = login_user(email, password)
+                res = login_user(email, password, expected_account_type=login_portal)
                 st.session_state["auth_token"] = res["token"]
                 st.session_state["current_user"] = res["user"]
                 if res["user"].get("theme") in {"dark", "light"}:
                     st.session_state["theme"] = res["user"]["theme"]
-                log_audit(res["user"]["email"], "Sign In (Streamlit)", "Authenticated", category="auth")
+                log_audit(res["user"]["email"], f"Sign In ({login_portal.title()} Streamlit)", "Authenticated", category="auth")
                 st.rerun()
             except ValueError as exc:
                 st.error(str(exc))
@@ -192,30 +204,38 @@ def require_auth_gate() -> dict:
         cols = st.columns(2)
         for idx, acc in enumerate(list_demo_accounts()):
             with cols[idx % 2]:
-                if st.button(f"Sign in as {acc['name']}", key=f"demo_st_{idx}", use_container_width=True):
-                    res = login_user(acc["email"], acc["password"])
+                label = f"{'Doctor' if acc.get('account_type') == 'doctor' else 'User'} Demo: {acc['name']}"
+                if st.button(label, key=f"demo_st_{idx}", use_container_width=True):
+                    res = login_user(acc["email"], acc["password"], expected_account_type=acc.get("account_type"))
                     st.session_state["auth_token"] = res["token"]
                     st.session_state["current_user"] = res["user"]
                     log_audit(res["user"]["email"], "Demo Sign In (Streamlit)", "Authenticated", category="auth")
                     st.rerun()
 
     with tab_register:
+        reg_portal = st.radio(
+            "Account Type",
+            options=["user", "doctor"],
+            format_func=lambda p: "User / Patient Account" if p == "user" else "Doctor / Clinician Account",
+            horizontal=True,
+            key="st_reg_portal_radio",
+        )
         with st.form("st_reg_form"):
-            full_name = st.text_input("Full Name", placeholder="Dr. Maya Lin")
+            full_name = st.text_input("Full Name", placeholder="Dr. Maya Lin" if reg_portal == "doctor" else "Aarav Sharma")
             c1, c2 = st.columns(2)
             with c1:
-                role = st.text_input("Role", value="Researcher")
+                role = st.text_input("Role", value="Pulmonologist / Doctor" if reg_portal == "doctor" else "Patient / User")
             with c2:
-                dept = st.text_input("Department", value="Pulmonary AI Lab")
+                dept = st.text_input("Department", value="Pulmonary Diagnostics" if reg_portal == "doctor" else "Self-Screening Portal")
             reg_email = st.text_input("Email Address")
             reg_pass = st.text_input("Password (min 6 chars)", type="password")
             reg_submit = st.form_submit_button("Create Account & Sign In", type="primary", use_container_width=True)
         if reg_submit:
             try:
-                res = register_user(reg_email, reg_pass, full_name, role=role, department=dept)
+                res = register_user(reg_email, reg_pass, full_name, role=role, department=dept, account_type=reg_portal)
                 st.session_state["auth_token"] = res["token"]
                 st.session_state["current_user"] = res["user"]
-                log_audit(res["user"]["email"], "Register (Streamlit)", "Account created", category="auth")
+                log_audit(res["user"]["email"], f"Register ({reg_portal.title()} Streamlit)", "Account created", category="auth")
                 st.rerun()
             except ValueError as exc:
                 st.error(str(exc))

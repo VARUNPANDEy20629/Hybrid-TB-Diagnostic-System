@@ -1,7 +1,7 @@
 <div align="center">
 ### Hybrid TB Diagnostic System — Research Prototype v2.0
 
-**Fuzzy symptom representation · Random Forest classification · SHAP explainability**
+**Fuzzy symptom representation · Chest X-ray image processing · Random Forest + SHAP · User & Doctor portals**
 
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115%2B-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
@@ -17,18 +17,18 @@
 > [!CAUTION]
 > ## ⚠️ Medical Safety Notice
 > This application is **not a diagnostic device**. It must **not** be used to diagnose, rule out, triage, or treat tuberculosis.
-> Symptoms alone cannot confirm TB — a qualified healthcare professional and appropriate tests (e.g. sputum molecular testing and/or other clinician-selected tests) are required.
+> Symptoms and prototype image-processing scores alone cannot confirm TB — a qualified healthcare professional and appropriate tests (e.g. sputum molecular testing and/or other clinician-selected tests) are required.
 > **Do not enter identifiable patient information.**
 
 ---
 
 ## 📖 Overview
 
-**PulmoFuzzy AI** is a symptom-based **research and education prototype** that explores how fuzzy logic can make clinical symptom data more expressive and interpretable for machine-learning models.
+**PulmoFuzzy AI** is a **research and education prototype** combining fuzzy-logic symptom modeling, Random Forest + SHAP explainability, and exposure-invariant Chest X-Ray image processing with dual **User (Patient)** and **Doctor (Clinician)** portals.
 
-Instead of feeding raw symptom scores straight into a classifier, each symptom is converted into **fuzzy membership degrees** (`low` / `medium` / `high`). These features feed a **Random Forest** classifier, and **SHAP** explains which symptoms drove each result.
+Instead of feeding raw symptom scores straight into a classifier, each symptom is converted into **fuzzy membership degrees** (`low` / `medium` / `high`). Users can also upload chest X-ray images for automated bilateral lung-zone analysis and opacity heatmap rendering, and track real-time reviews submitted from the Doctor portal.
 
-No trained model yet? No problem — the app ships with a built-in **Fuzzy Membership Demo Engine** so you can explore everything out of the box.
+No trained model yet? No problem — the app ships with a built-in **Fuzzy Membership Demo Engine** and **X-Ray Image Processor** so you can explore everything out of the box.
 
 ---
 
@@ -36,19 +36,19 @@ No trained model yet? No problem — the app ships with a built-in **Fuzzy Membe
 
 | | Feature | Description |
 |---|---|---|
-| 🧠 | **Hybrid engine** | Fuzzy membership features + Random Forest binary classification |
-| 🔍 | **Explainability** | Per-screening feature attribution via SHAP, with fuzzy degree breakdown |
-| 🔄 | **Automatic engine switching** | Starts on the Fuzzy Demo Engine and upgrades to Random Forest once a model artifact exists |
-| 🌗 | **Dark / Light web UI** | Modern single-page interface served by FastAPI |
-| 🔐 | **Full authentication** | Login, sign up, demo credentials, profile management, password change, logout |
+| 🔐 | **Dual Login Portals** | Separate **User Login** (upload X-rays & track reviews) and **Doctor Login** (inspect scans & submit clinical verdicts) |
+| 🩻 | **Chest X-Ray Image Processing** | Upload PNG/JPG/WEBP/BMP/TIFF radiographs for exposure-invariant lung-zone asymmetry, scarring heterogeneity, and opacity heatmap overlay |
+| 🩺 | **Doctor Review & Tracking** | Every user X-ray upload flows to the **Doctor X-Ray Review Queue** with live status updates (`Pending Review`, `Under Review`, `Follow-up Recommended`, `Reviewed — Low Concern`) |
+| 🧠 | **Hybrid symptom engine** | Fuzzy membership features + Random Forest binary classification (with Fuzzy Demo Engine fallback) |
+| 🔍 | **Explainability** | Per-screening feature attribution via SHAP, fuzzy degree breakdown, and structured TB vs Non-TB percentage analysis |
+| 🌗 | **Dark / Light web UI** | Modern single-page interface served by FastAPI with no-cache headers and profile/password/audit management |
 | 📈 | **Live fuzzy curves** | Interactive membership-function visualisation |
-| 📂 | **Batch CSV screening** | Upload a file, paste CSV text, or run the bundled sample |
 | 🗂️ | **Screening history** | Per-user history with record deletion and bulk clearing |
 | 🧾 | **Exportable reports** | Share and archive screening outputs |
-| 🛡️ | **Audit logging** | Sign-ins, profile changes, uploads, and training runs are recorded |
+| 🛡️ | **Audit logging** | Sign-ins, profile changes, X-ray uploads, doctor reviews, and training runs are recorded |
 | 💬 | **Patient Q&A Guide** | Local-topic-matching educational guide for TB awareness and clinician-visit preparation *(no LLM, no data saved or sent)* |
-| 🧪 | **Model & Dataset Studio** | Validate and upload a dataset, then train the model from the UI |
-| 📊 | **Streamlit dashboard** | Alternative interface sharing the same auth, theme, and screening engine |
+| 🧪 | **Model & Dataset Studio** | Validate and upload a verified training dataset, then train the Random Forest model from the Doctor UI |
+| 📊 | **Streamlit dashboard** | Alternative interface sharing the same User/Doctor auth, X-ray processing & tracking, theme, and screening engine |
 
 ---
 
@@ -56,14 +56,13 @@ No trained model yet? No problem — the app ships with a built-in **Fuzzy Membe
 
 ```mermaid
 flowchart LR
-    A[Symptom input<br/>7 features] --> B[Validation]
-    B --> C[Fuzzy engine<br/>low / medium / high]
-    C --> D{Trained model<br/>available?}
-    D -- Yes --> E[Random Forest<br/>+ SHAP]
-    D -- No --> F[Fuzzy Demo<br/>Engine]
-    E --> G[Class · Score · Band<br/>Feature attribution]
-    F --> G
-    G --> H[(History &<br/>Audit log)]
+    A[User Portal<br/>X-Ray + Optional Symptoms] --> B[X-Ray Processor<br/>Lung ROI & Z-Norm]
+    A --> C[Fuzzy Engine<br/>low / medium / high]
+    B --> D[Combined TB Pattern %<br/>+ Opacity Heatmap]
+    C --> D
+    D --> E[(Tracked Submission<br/>Pending Doctor Review)]
+    E --> F[Doctor Portal<br/>Inspect & Clinical Notes]
+    F --> E
 ```
 
 ### Input features
@@ -87,8 +86,8 @@ The six severity features are fuzzified into `low` / `medium` / `high` membershi
 ### 1. Clone & install
 
 ```bash
-git clone https://github.com/<your-username>/<your-repo>.git
-cd <your-repo>
+git clone https://github.com/VARUNPANDEy20629/Hybrid-TB-Diagnostic-System.git
+cd Hybrid-TB-Diagnostic-System
 
 python -m venv .venv
 # Windows (PowerShell)
@@ -115,12 +114,12 @@ streamlit run app.py
 
 ### 🔑 Demo credentials
 
-| Role | Email | Password |
-|---|---|---|
-| Principal Researcher | `researcher@tb-lab.org` | `Research@2026` |
-| Clinical Data Analyst | `analyst@tb-lab.org` | `Analyst@2026` |
+| Portal | Role | Email | Password |
+|---|---|---|---|
+| User Portal | Patient / User | `user@tb-lab.org` | `User@2026` |
+| Doctor Portal | Pulmonologist / Doctor | `doctor@tb-lab.org` | `Doctor@2026` |
 
-You can also click the one-click **Demo Credentials** buttons on the login screen, or register a new account.
+You can also click the one-click **Demo Credentials** buttons on the login screen, or register a new User or Doctor account.
 
 > [!WARNING]
 > These credentials are for local demonstration only. Remove or change them before exposing the app on any network.
@@ -129,7 +128,7 @@ You can also click the one-click **Demo Credentials** buttons on the login scree
 
 ## 🎓 Train the Random Forest on Your Own Data
 
-1. Place your **verified, properly licensed** CSV at `data/raw/tb_dataset.csv` (or upload it through **Model & Dataset Studio**).
+1. Place your **verified, properly licensed** CSV at `data/raw/tb_dataset.csv` (or upload it through **Model & Dataset Studio** from the Doctor Portal).
 2. Your CSV needs these columns:
 
    ```
@@ -148,7 +147,7 @@ Once `models/random_forest.joblib` and `models/metadata.json` exist, the UI swit
 
 ## 🔌 REST API
 
-The FastAPI backend exposes interactive docs at **http://127.0.0.1:8000/docs** (Swagger UI). Protected endpoints require a `Authorization: Bearer <token>` header obtained from login.
+The FastAPI backend exposes interactive docs at **http://127.0.0.1:8000/docs** (Swagger UI). Protected endpoints require an `Authorization: Bearer <token>` header obtained from login.
 
 <details>
 <summary><b>View endpoint reference</b></summary>
@@ -156,19 +155,22 @@ The FastAPI backend exposes interactive docs at **http://127.0.0.1:8000/docs** (
 | Method | Endpoint | Auth | Purpose |
 |---|---|:---:|---|
 | `GET` | `/api/health` | ❌ | Health check and system status |
-| `GET` | `/api/auth/demo-accounts` | ❌ | List demo accounts |
-| `POST` | `/api/auth/login` | ❌ | Sign in, receive session token |
-| `POST` | `/api/auth/register` | ❌ | Create an account |
+| `GET` | `/api/auth/demo-accounts` | ❌ | List User and Doctor demo accounts |
+| `POST` | `/api/auth/login` | ❌ | Sign in with portal check (`user` / `doctor`), receive session token |
+| `POST` | `/api/auth/register` | ❌ | Create a User or Doctor account |
 | `POST` | `/api/auth/logout` | ✅ | Revoke current session |
 | `GET` | `/api/auth/me` | ✅ | Current user |
 | `PATCH` | `/api/auth/profile` | ✅ | Update name, role, department, theme |
 | `POST` | `/api/auth/password` | ✅ | Change password |
-| `GET` | `/api/system/status` | ✅ | Engine status and user statistics |
+| `GET` | `/api/system/status` | ✅ | Engine status, screening stats, and X-ray queue stats |
 | `GET` | `/api/samples` | ✅ | Sample symptom profiles |
-| `POST` | `/api/screen` | ✅ | Run a single screening |
-| `POST` | `/api/batch/upload` | ✅ | Batch screening from an uploaded CSV |
-| `POST` | `/api/batch/text` | ✅ | Batch screening from pasted CSV text |
-| `POST` | `/api/batch/sample` | ✅ | Batch screening on the bundled sample |
+| `POST` | `/api/screen` | ✅ | Run a single symptom screening |
+| `POST` | `/api/xray/upload` | ✅ | Upload & process a chest X-ray image (optional symptom fusion) |
+| `GET` | `/api/xray/submissions` | ✅ | List X-ray submissions (User's own, or all patient scans for Doctor) |
+| `GET` | `/api/xray/submissions/{id}` | ✅ | Inspect a single tracked X-ray submission |
+| `GET` | `/api/xray/image/{id}/{variant}` | ✅ | Serve `original` or `processed` X-ray PNG |
+| `POST` | `/api/xray/submissions/{id}/review` | ✅ (Doctor) | Submit clinical verdict, recommendation & status update |
+| `DELETE` | `/api/xray/submissions/{id}` | ✅ | Delete a tracked X-ray submission |
 | `GET` | `/api/history` | ✅ | Screening history |
 | `DELETE` | `/api/history/{record_id}` | ✅ | Delete one record |
 | `DELETE` | `/api/history` | ✅ | Clear all history |
@@ -210,16 +212,18 @@ curl -X POST http://127.0.0.1:8000/api/screen \
 ├── pages/                 # Additional Streamlit pages
 ├── web/                   # Web UI (HTML / CSS / JS)
 ├── src/
-│   ├── auth_service.py    # Authentication & sessions
-│   ├── web_service.py     # Screening, history, audit, dataset, training
-│   ├── ui_theme.py        # Shared Dark/Light theme & auth gate
+│   ├── auth_service.py    # Dual User/Doctor authentication & sessions
+│   ├── web_service.py     # Screening, X-ray tracking, doctor review, audit, dataset
+│   ├── ui_theme.py        # Shared Dark/Light theme & dual-portal auth gate
+│   ├── imaging/           # Chest X-ray image processing & opacity heatmap overlay
 │   ├── fuzzy/             # Fuzzy membership engine
 │   ├── models/            # Random Forest training & inference
 │   ├── explainability/    # SHAP explanations
 │   └── utils/             # Input validation
 ├── data/
 │   ├── raw/               # tb_dataset.csv (your data)
-│   └── processed/         # Cleaned dataset
+│   ├── processed/         # Cleaned dataset & local runtime state (gitignored)
+│   └── uploads/xrays/     # Uploaded & processed X-ray images (gitignored)
 ├── models/                # random_forest.joblib + metadata.json
 ├── reports/               # Generated reports
 └── tests/                 # pytest suite
@@ -239,6 +243,7 @@ pytest -v tests
 
 - **Backend:** FastAPI, Uvicorn, Pydantic v2
 - **Frontend:** Custom single-page web UI + Streamlit
+- **Image Processing:** Pillow, NumPy (exposure-invariant lung ROI & heatmap overlay)
 - **ML:** scikit-learn (Random Forest), pandas, NumPy, joblib
 - **Explainability:** SHAP, Matplotlib
 - **Testing:** pytest, httpx

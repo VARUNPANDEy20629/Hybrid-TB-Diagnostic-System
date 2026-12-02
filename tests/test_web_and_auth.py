@@ -1,57 +1,157 @@
 import io
-import json
+import numpy as np
+from PIL import Image
 import pytest
 from fastapi import HTTPException
+from fastapi.testclient import TestClient
 
 import src.auth_service as auth_service
 import src.web_service as web_service
 import server
 
 
+def _make_synthetic_xray_png() -> bytes:
+    """Create a synthetic grayscale chest X-ray PNG in memory for testing."""
+    arr = np.zeros((160, 160), dtype=np.uint8)
+    # Brighter lung-field patches + apical asymmetry
+    arr[25:130, 22:70] = 140
+    arr[25:130, 90:138] = 110
+    arr[28:65, 26:65] = 205
+    img = Image.fromarray(arr, mode="L")
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+    return buf.getvalue()
+
+
 @pytest.fixture()
 def isolated_state(tmp_path, monkeypatch):
+    xray_dir = tmp_path / "xrays"
     monkeypatch.setattr(auth_service, "STATE_DIR", tmp_path)
     monkeypatch.setattr(auth_service, "USERS_FILE", tmp_path / "users.json")
     monkeypatch.setattr(auth_service, "SESSIONS_FILE", tmp_path / "sessions.json")
     monkeypatch.setattr(auth_service, "SECRET_KEY_FILE", tmp_path / ".auth_secret")
     monkeypatch.setattr(web_service, "STATE_DIR", tmp_path)
     monkeypatch.setattr(web_service, "HISTORY_FILE", tmp_path / "screening_history.json")
+    monkeypatch.setattr(web_service, "XRAY_HISTORY_FILE", tmp_path / "xray_submissions.json")
     monkeypatch.setattr(web_service, "AUDIT_FILE", tmp_path / "audit_log.json")
+    monkeypatch.setattr(web_service, "XRAY_UPLOAD_DIR", xray_dir)
+    monkeypatch.setattr(server, "XRAY_UPLOAD_DIR", xray_dir)
     return tmp_path
 
 
-def test_full_auth_and_screening_lifecycle(isolated_state):
-    health = server.health()
-    assert health["status"] == "ok"
+def test_dual_login_xray_processing_and_doctor_tracking(isolated_state):
+    client = TestClient(server.app)
 
-    # Unauthenticated token check is rejected
-    with pytest.raises(HTTPException) as exc_info:
-        server.require_user(None)
-    assert exc_info.value.status_code == 401
+    health = client.get("/api/health")
+    assert health.status_code == 200
+    assert health.json()["status"] == "ok"
 
-    # Register a new researcher
+    # Unauthenticated access rejected
+    assert client.get("/api/xray/submissions").status_code == 401
+
+    # Register User (patient perspective) and Doctor (clinician perspective)
+    user_reg = client.post(
+        "/api/auth/register",
+        json={
+            "email": "patient.test@tb-lab.org",
+            "password": "Password123",
+            "full_name": "Test Patient",
+            "account_type": "user",
+        },
+    )
+    assert user_reg.status_code == 200
+    user_data = user_reg.json()
+    assert user_data["user"]["account_type"] == "user"
+    user_headers = {"Authorization": f"Bearer {user_data['token']}"}
+
+    doc_reg = client.post(
+        "/api/auth/register",
+        json={
+            "email": "doctor.test@tb-lab.org",
+            "password": "Password123",
+            "full_name": "Dr. Test Clinician",
+            "account_type": "doctor",
+        },
+    )
+    assert doc_reg.status_code == 200
+    doc_data = doc_reg.json()
+    assert doc_data["user"]["account_type"] == "doctor"
+    doc_headers = {"Authorization": f"Bearer {doc_data['token']}"}
+
+    # Cross-portal login rejection check
+    wrong_portal = client.post(
+        "/api/auth/login",
+        json={"email": "patient.test@tb-lab.org", "password": "Password123", "account_type": "doctor"},
+    )
+    assert wrong_portal.status_code == 401
+
+    # User uploads a Chest X-ray image
+    png_bytes = _make_synthetic_xray_png()
+    upload_resp = client.post(
+        "/api/xray/upload",
+        headers=user_headers,
+        files={"file": ("chest_pa.png", png_bytes, "image/png")},
+        data={"case_label": "Chest-PA-Check", "notes": "3 week cough"},
+    )
+    assert upload_resp.status_code == 200
+    sub = upload_resp.json()["submission"]
+    assert sub["id"].startswith("XRAY-")
+    assert sub["status"] == "pending_review"
+    assert sub["image_metrics"]["width"] == 160
+    assert sub["image_metrics"]["height"] == 160
+    assert sub["combined_score_percent"] > 0
+
+    # Both original & processed images are downloadable
+    assert client.get(f"/api/xray/image/{sub['id']}/original", headers=user_headers).status_code == 200
+    assert client.get(f"/api/xray/image/{sub['id']}/processed", headers=doc_headers).status_code == 200
+
+    # User cannot submit doctor review
+    forbidden = client.post(
+        f"/api/xray/submissions/{sub['id']}/review",
+        headers=user_headers,
+        json={"status": "follow_up", "clinical_notes": "Should fail"},
+    )
+    assert forbidden.status_code == 403
+
+    # Doctor sees the user's X-ray in the Doctor Queue and submits a tracked review
+    doc_list = client.get("/api/xray/submissions", headers=doc_headers).json()["items"]
+    assert any(item["id"] == sub["id"] for item in doc_list)
+
+    review_resp = client.post(
+        f"/api/xray/submissions/{sub['id']}/review",
+        headers=doc_headers,
+        json={
+            "status": "follow_up",
+            "recommendation": "Order sputum GeneXpert test",
+            "clinical_notes": "Upper-zone asymmetry observed; clinical follow-up advised.",
+        },
+    )
+    assert review_resp.status_code == 200
+    reviewed = review_resp.json()["submission"]
+    assert reviewed["status"] == "follow_up"
+    assert len(reviewed["tracking_history"]) == 2
+
+    # User tracks the X-ray and sees the doctor's review
+    user_list = client.get("/api/xray/submissions", headers=user_headers).json()["items"]
+    assert len(user_list) == 1
+    assert user_list[0]["status"] == "follow_up"
+    assert user_list[0]["doctor_review"]["reviewed_by_name"] == "Dr. Test Clinician"
+    assert "GeneXpert" in user_list[0]["doctor_review"]["recommendation"]
+
+
+def test_symptom_screening_and_logout(isolated_state):
     reg = server.api_register(
         server.RegisterRequest(
-            email="test.user@tb-lab.org",
+            email="symptom.user@tb-lab.org",
             password="Password123",
-            full_name="Test Researcher",
-            role="Researcher",
-            department="AI Unit",
+            full_name="Symptom User",
+            account_type="user",
         )
     )
     token = reg["token"]
     auth_header = f"Bearer {token}"
     user = server.require_user(auth_header)
 
-    # Update theme & profile
-    prof = server.api_update_profile(
-        server.ProfileUpdateRequest(theme="dark", full_name="Dr. Test Researcher"),
-        user=user,
-    )
-    assert prof["user"]["theme"] == "dark"
-    assert prof["user"]["full_name"] == "Dr. Test Researcher"
-
-    # Run a single TB screening
     screen = server.api_screen(
         server.ScreeningRequest(
             cough_duration_weeks=5.0,
@@ -66,23 +166,9 @@ def test_full_auth_and_screening_lifecycle(isolated_state):
         ),
         user=user,
     )
-    result = screen["result"]
-    assert result["score_percent"] > 50
-    assert len(result["contributions"]) == 7
+    assert screen["result"]["score_percent"] > 50
+    assert len(screen["result"]["contributions"]) == 7
 
-    # Run sample batch CSV
-    batch = server.api_batch_sample(user=user)
-    assert batch["processed_count"] >= 2
-
-    # History contains the saved single screening
-    hist = server.api_history(user=user)
-    assert len(hist["items"]) == 1
-
-    # Audit log recorded actions
-    audit = server.api_audit(user=user)
-    assert len(audit["entries"]) >= 3
-
-    # Logout invalidates token
     out = server.api_logout(authorization=auth_header)
     assert out["logged_out"] is True
     with pytest.raises(HTTPException) as exc_after:

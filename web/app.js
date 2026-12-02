@@ -16,15 +16,16 @@
   const SEVERITY_TEXT = { 0: "0 · None", 1: "1 · Mild", 2: "2 · Moderate", 3: "3 · Severe" };
 
   const PAGE_META = {
-    overview: ["Overview Dashboard", "Real-time hybrid screening metrics and system health"],
+    overview: ["Overview Dashboard", "Real-time hybrid screening metrics and X-ray tracking"],
     screening: ["TB Screening Lab", "Symptom severity inputs and live fuzzy membership visualizer"],
     "patient-guide": ["Patient Q&A Guide", "General TB information and help preparing for a healthcare visit"],
     results: ["Prediction & Explainability", "Score gauge, feature attribution waterfall, and exportable report"],
-    batch: ["Batch CSV Screening", "Cohort-level validation, fuzzy scoring, and CSV export"],
+    xray: ["Chest X-Ray Upload & Tracking", "Upload chest X-rays for image processing and track doctor review"],
+    "doctor-queue": ["Doctor X-Ray Review Queue", "Inspect patient X-ray uploads, opacity heatmaps, and submit clinical verdicts"],
     history: ["Screening History", "Search, inspect, export, or manage past screening records"],
     insights: ["Model & Dataset Studio", "Dataset validation, Random Forest metrics, and schema reference"],
-    settings: ["Profile, Theme & Audit", "Customize Light/Dark mode, edit researcher profile, and review logs"],
-    about: ["Architecture & Safety", "Hybrid fuzzy + Random Forest pipeline and medical safety protocol"],
+    settings: ["Profile, Theme & Audit", "Customize Light/Dark mode, edit profile, and review logs"],
+    about: ["Architecture & Safety", "Hybrid fuzzy + Random Forest + X-ray imaging pipeline and safety protocol"],
   };
 
   const state = {
@@ -32,9 +33,14 @@
     user: null,
     system: null,
     history: [],
+    xrays: [],
     presets: [],
     currentResult: null,
-    lastBatch: null,
+    latestXray: null,
+    activeDoctorCase: null,
+    localPreviewUrl: null,
+    loginPortal: "user",
+    registerPortal: "user",
     activePage: "overview",
   };
 
@@ -167,6 +173,38 @@
   function fuzzyHigh(x) { return Math.max(0, Math.min(1, (x - 1) / 2)); }
 
   // ---------- Auth Views & Session ----------
+  function setLoginPortal(portal) {
+    state.loginPortal = portal === "doctor" ? "doctor" : "user";
+    document.querySelectorAll("[data-login-portal]").forEach((btn) => {
+      const active = btn.dataset.loginPortal === state.loginPortal;
+      btn.classList.toggle("is-active", active);
+      btn.setAttribute("aria-pressed", String(active));
+    });
+    const emailInput = document.getElementById("login-email");
+    const submitBtn = document.getElementById("login-submit-btn");
+    if (emailInput) {
+      emailInput.placeholder = state.loginPortal === "doctor" ? "doctor@tb-lab.org" : "user@tb-lab.org";
+    }
+    if (submitBtn) {
+      submitBtn.textContent = state.loginPortal === "doctor" ? "Sign In as Doctor" : "Sign In as User";
+    }
+    document.getElementById("login-error").hidden = true;
+  }
+
+  function setRegisterPortal(portal) {
+    state.registerPortal = portal === "doctor" ? "doctor" : "user";
+    document.querySelectorAll("[data-register-portal]").forEach((btn) => {
+      const active = btn.dataset.registerPortal === state.registerPortal;
+      btn.classList.toggle("is-active", active);
+      btn.setAttribute("aria-pressed", String(active));
+    });
+    const isDoc = state.registerPortal === "doctor";
+    document.getElementById("reg-role").value = isDoc ? "Pulmonologist / Doctor" : "Patient / User";
+    document.getElementById("reg-dept").value = isDoc ? "Pulmonary Diagnostics" : "Self-Screening Portal";
+    document.getElementById("reg-name").placeholder = isDoc ? "Dr. Maya Lin" : "Aarav Sharma";
+    document.getElementById("reg-email").placeholder = isDoc ? "doctor@tb-lab.org" : "user@tb-lab.org";
+  }
+
   function switchAuthTab(mode) {
     const isLogin = mode === "login";
     document.getElementById("tab-login").classList.toggle("is-active", isLogin);
@@ -190,9 +228,10 @@
         btn.className = "demo-btn";
         btn.innerHTML = `<strong>${esc(acc.name)}</strong><small>${esc(acc.role)}</small>`;
         btn.addEventListener("click", () => {
+          setLoginPortal(acc.account_type || "user");
           document.getElementById("login-email").value = acc.email;
           document.getElementById("login-password").value = acc.password;
-          showToast(`Filled credentials for ${acc.name}`, "info");
+          showToast(`Filled ${acc.account_type === "doctor" ? "Doctor" : "User"} credentials (${acc.name})`, "info");
         });
         wrap.appendChild(btn);
       });
@@ -211,6 +250,7 @@
     document.getElementById("auth-view").hidden = true;
     document.getElementById("app-shell").hidden = false;
     renderUserChrome();
+    navigateTo(user.account_type === "doctor" ? "doctor-queue" : "xray");
     refreshAllWorkspaceData();
   }
 
@@ -218,6 +258,9 @@
     state.token = null;
     state.user = null;
     state.currentResult = null;
+    state.latestXray = null;
+    state.activeDoctorCase = null;
+    state.xrays = [];
     localStorage.removeItem(TOKEN_KEY);
     document.getElementById("app-shell").hidden = true;
     document.getElementById("auth-view").hidden = false;
@@ -236,6 +279,7 @@
 
   function renderUserChrome() {
     if (!state.user) return;
+    const isDoctor = state.user.account_type === "doctor";
     const initials = (state.user.full_name || "U")
       .split(/\s+/)
       .filter(Boolean)
@@ -246,6 +290,16 @@
     document.getElementById("sidebar-user-name").textContent = state.user.full_name;
     document.getElementById("sidebar-user-role").textContent = state.user.role;
 
+    const portalPill = document.getElementById("portal-role-pill");
+    if (portalPill) {
+      portalPill.textContent = isDoctor ? "Doctor Portal" : "User Portal";
+      portalPill.classList.toggle("pill-muted", !isDoctor);
+    }
+
+    document.querySelectorAll(".doctor-only").forEach((el) => {
+      el.hidden = !isDoctor;
+    });
+
     document.getElementById("prof-email").value = state.user.email;
     document.getElementById("prof-name").value = state.user.full_name || "";
     document.getElementById("prof-role").value = state.user.role || "";
@@ -255,6 +309,9 @@
   // ---------- Navigation ----------
   function navigateTo(page) {
     if (!PAGE_META[page]) page = "overview";
+    if ((page === "doctor-queue" || page === "insights") && state.user?.account_type !== "doctor") {
+      page = "overview";
+    }
     state.activePage = page;
 
     document.querySelectorAll(".page-section").forEach((sec) => {
@@ -279,6 +336,11 @@
       renderHistoryTable();
     } else if (page === "results") {
       renderResultsPage();
+    } else if (page === "xray") {
+      renderLatestXrayResult();
+      renderXrayTrackerTable();
+    } else if (page === "doctor-queue") {
+      renderDoctorQueue();
     }
   }
 
@@ -393,17 +455,25 @@
   // ---------- Data Loading ----------
   async function refreshAllWorkspaceData() {
     try {
-      const [sysData, histData, sampleData] = await Promise.all([
+      const [sysData, histData, sampleData, xrayData] = await Promise.all([
         api("/api/system/status"),
         api("/api/history"),
         api("/api/samples"),
+        api("/api/xray/submissions"),
       ]);
       state.system = sysData;
       state.history = histData.items || [];
       state.presets = sampleData.presets || [];
+      state.xrays = xrayData.items || [];
 
       if (!state.currentResult && state.history.length > 0) {
         state.currentResult = state.history[0];
+      }
+      if (!state.latestXray && state.xrays.length > 0) {
+        state.latestXray = state.xrays[0];
+      }
+      if (state.activeDoctorCase) {
+        state.activeDoctorCase = state.xrays.find((x) => x.id === state.activeDoctorCase.id) || null;
       }
       renderSystemBadges();
       renderOverview();
@@ -411,6 +481,9 @@
       renderHistoryTable();
       renderModelInsights();
       renderResultsPage();
+      renderLatestXrayResult();
+      renderXrayTrackerTable();
+      renderDoctorQueue();
     } catch (err) {
       showToast(err.message, "error");
     }
@@ -424,6 +497,10 @@
     pill.classList.toggle("is-demo", isDemo);
     text.textContent = isDemo ? "Fuzzy Demo Engine" : "Random Forest + SHAP";
     document.getElementById("nav-history-count").textContent = String(state.history.length);
+    document.getElementById("nav-xray-count").textContent = String(state.xrays.length);
+    const pendingCount = state.xrays.filter((x) => x.status === "pending_review").length;
+    const pendingBadge = document.getElementById("nav-pending-count");
+    if (pendingBadge) pendingBadge.textContent = String(pendingCount);
   }
 
   // ---------- Overview Dashboard ----------
@@ -440,12 +517,14 @@
       ? "Trained RF artifact + fuzzy features"
       : "Interactive fuzzy rule mode (no RF trained)";
 
-    document.getElementById("kpi-dataset").textContent = state.system.dataset_exists
-      ? `${state.system.dataset_rows} rows`
-      : "Template Only";
-    document.getElementById("kpi-dataset-sub").textContent = state.system.dataset_exists
-      ? "data/raw/tb_dataset.csv detected"
-      : "Upload verified CSV in Model Studio";
+    const isDoctor = state.user?.account_type === "doctor";
+    const pending = state.xrays.filter((x) => x.status === "pending_review").length;
+    const reviewed = state.xrays.filter((x) => x.status === "follow_up" || x.status === "cleared").length;
+    document.getElementById("kpi-xray-label").textContent = isDoctor ? "Patient X-Rays" : "My X-Ray Uploads";
+    document.getElementById("kpi-xray-total").textContent = String(state.xrays.length);
+    document.getElementById("kpi-xray-sub").textContent = isDoctor
+      ? `${pending} pending · ${reviewed} reviewed`
+      : `${pending} awaiting doctor review`;
 
     renderOverviewChart();
     renderOverviewRecentTable();
@@ -816,47 +895,302 @@
     URL.revokeObjectURL(url);
   }
 
-  // ---------- Batch Screening ----------
-  function renderBatchResults(batch) {
-    state.lastBatch = batch;
-    const panel = document.getElementById("batch-results-panel");
-    panel.hidden = false;
-    document.getElementById("batch-results-title").textContent = `Batch Results · ${batch.source}`;
-    document.getElementById("batch-results-subtitle").textContent =
-      `Processed ${batch.processed_count} of ${batch.total_rows} rows (${batch.error_count} validation errors)`;
+  // ---------- Chest X-Ray Processing & Doctor Tracking ----------
+  function xrayImageUrl(submissionId, variant) {
+    return `/api/xray/image/${encodeURIComponent(submissionId)}/${variant}?token=${encodeURIComponent(state.token || "")}`;
+  }
 
-    document.getElementById("batch-kpi-strip").innerHTML = `
-      <div class="mini-kpi"><span>Rows Screened</span><strong>${batch.processed_count}</strong></div>
-      <div class="mini-kpi"><span>TB-Labelled Pattern</span><strong>${batch.tb_labelled_count}</strong></div>
-      <div class="mini-kpi"><span>Non-TB-Labelled</span><strong>${batch.non_tb_count}</strong></div>
-      <div class="mini-kpi"><span>Mean Score</span><strong>${batch.average_score_percent}%</strong></div>
+  function statusBadgeClass(status) {
+    if (status === "cleared") return "badge-ok";
+    if (status === "follow_up" || status === "under_review") return "badge-warn";
+    return "badge-info";
+  }
+
+  function renderXrayMetricsHTML(sub) {
+    const m = sub.image_metrics || {};
+    const review = sub.doctor_review;
+    const isTB = sub.prediction === 1;
+    const pct = Number(sub.combined_score_percent ?? m.imaging_score_percent ?? 0);
+    const imgPct = Number(m.imaging_score_percent ?? 0);
+    const sym = sub.symptom_screening;
+    const summary = sub.analysis_summary || {
+      verdict: isTB ? `TB-Labelled Pattern Detected (${pct}%)` : `Non-TB-Labelled Pattern (${pct}%)`,
+      score_formula: sym
+        ? `Combined score = 60% X-Ray Image (${imgPct}%) + 40% Symptom Profile (${sym.score_percent}%) = ${pct}%.`
+        : `Image-only analysis score = ${imgPct}% (50.0% cutoff for TB-labelled pattern).`,
+      highlights: [
+        `Threshold comparison: ${pct}% is ${isTB ? "at or above" : "below"} the 50.0% pattern cutoff (${sub.band}).`,
+        `Upper-lung opacity is ${Number(m.upper_zone_opacity || 0).toFixed(2)} with apical-to-lower ratio ${Number(m.apical_ratio || 0).toFixed(2)}.`,
+        `Bilateral left/right asymmetry is ${Number(m.bilateral_asymmetry || 0).toFixed(3)} and texture gradient density is ${Number(m.edge_density || 0).toFixed(3)}.`,
+      ],
+    };
+
+    return `
+      <div class="class-banner ${isTB ? "is-tb" : "is-non-tb"}" style="margin-top:0.85rem;">
+        <span aria-hidden="true">${isTB ? "▲" : "✓"}</span>
+        <span>${esc(summary.verdict)} · ${esc(sub.band)}</span>
+      </div>
+      <p class="small-text" style="margin:0.55rem 0 0;"><strong>TB Analysis Breakdown:</strong> ${esc(summary.score_formula)}</p>
+      <div class="batch-kpi-strip" style="margin-top:0.85rem;">
+        <div class="mini-kpi"><span>TB Pattern %</span><strong>${esc(pct)}%</strong></div>
+        <div class="mini-kpi"><span>Non-TB Margin</span><strong>${(100 - pct).toFixed(1)}%</strong></div>
+        <div class="mini-kpi"><span>X-Ray Image Score</span><strong>${esc(imgPct)}%</strong></div>
+        <div class="mini-kpi"><span>${sym ? "Symptom Score" : "Bilateral Asymmetry"}</span><strong>${sym ? `${esc(sym.score_percent)}%` : Number(m.bilateral_asymmetry || 0).toFixed(3)}</strong></div>
+      </div>
+      <ul class="xray-findings-list">
+        ${(summary.highlights || []).map((h) => `<li>${esc(h)}</li>`).join("")}
+        ${(m.findings || []).map((f) => `<li>${esc(f)}</li>`).join("")}
+      </ul>
+      <p class="muted-text small-text" style="margin-top:0.55rem;">${esc(sub.disclaimer || "")}</p>
+      ${review ? `
+        <div class="doctor-note-box">
+          <strong>Doctor Review (${esc(review.reviewed_by_name)} · ${esc(formatTime(review.reviewed_at))}):</strong>
+          <div>Status: <strong>${esc(review.status_label)}</strong></div>
+          ${review.recommendation ? `<div>Recommendation: ${esc(review.recommendation)}</div>` : ""}
+          ${review.clinical_notes ? `<div>Notes: ${esc(review.clinical_notes)}</div>` : ""}
+        </div>
+      ` : `<p class="muted-text small-text" style="margin-top:0.7rem;">Status: <strong>${esc(sub.status_label)}</strong> — visible in the Doctor X-Ray Review Queue.</p>`}
     `;
+  }
 
-    document.getElementById("batch-results-table").innerHTML = `
+  function renderLatestXrayResult() {
+    const wrap = document.getElementById("xray-latest-result");
+    if (!wrap) return;
+    const sub = state.latestXray;
+    if (!sub) {
+      wrap.innerHTML = `
+        <div class="empty-state">
+          <div class="empty-icon" aria-hidden="true">🩻</div>
+          <p class="muted-text">Upload a chest X-ray to view the processed opacity overlay, lung-zone metrics, and tracking ID.</p>
+        </div>
+      `;
+      return;
+    }
+    wrap.innerHTML = `
+      <div class="results-meta-row">
+        <span class="pill-tag">${esc(sub.id)}</span>
+        <span class="badge ${statusBadgeClass(sub.status)}">${esc(sub.status_label)}</span>
+        <span class="muted-text small-text">${esc(formatTime(sub.timestamp))}</span>
+      </div>
+      <div class="xray-compare-grid" style="margin-top:0.75rem;">
+        <div class="xray-image-card">
+          <header>Original Uploaded X-Ray</header>
+          <img src="${xrayImageUrl(sub.id, "original")}" alt="Original chest X-ray for ${esc(sub.case_label)}">
+        </div>
+        <div class="xray-image-card">
+          <header>Processed Lung ROI &amp; Opacity Heatmap</header>
+          <img src="${xrayImageUrl(sub.id, "processed")}" alt="Processed X-ray heatmap for ${esc(sub.case_label)}">
+        </div>
+      </div>
+      ${renderXrayMetricsHTML(sub)}
+    `;
+  }
+
+  function renderXrayTrackerTable() {
+    const wrap = document.getElementById("xray-tracker-table");
+    if (!wrap) return;
+    if (!state.xrays.length) {
+      wrap.innerHTML = `<div class="empty-state"><p class="muted-text">No X-ray images uploaded yet. Upload a chest X-ray above to start tracking.</p></div>`;
+      return;
+    }
+    wrap.innerHTML = `
       <table>
         <thead>
           <tr>
-            <th>Row</th><th>Cough (wks)</th><th>Cough</th><th>Fever</th><th>Night Sweats</th>
-            <th>Blood Sputum</th><th>Score</th><th>Class</th><th>Primary Driver</th>
+            <th>Submission ID</th><th>Uploaded</th><th>Case Label</th><th>Image Score</th>
+            <th>Tracking Status</th><th>Doctor Review</th><th>Actions</th>
           </tr>
         </thead>
         <tbody>
-          ${(batch.results || []).map((r) => `
+          ${state.xrays.map((item) => `
             <tr>
-              <td>#${r.row}</td>
-              <td>${r.inputs.cough_duration_weeks}</td>
-              <td>${r.inputs.cough_severity}</td>
-              <td>${r.inputs.fever}</td>
-              <td>${r.inputs.night_sweats}</td>
-              <td>${r.inputs.blood_in_sputum}</td>
-              <td><strong>${r.score_percent}%</strong></td>
-              <td><span class="badge ${r.prediction === 1 ? "badge-warn" : "badge-ok"}">${esc(r.class_label)}</span></td>
-              <td>${esc(r.top_driver)}</td>
+              <td><code>${esc(item.id)}</code></td>
+              <td>${esc(formatTime(item.timestamp))}</td>
+              <td>${esc(item.case_label)}<br><small class="muted-text">${esc(item.original_filename)}</small></td>
+              <td><strong>${esc(item.combined_score_percent)}%</strong><br><small class="muted-text">${esc(item.band)}</small></td>
+              <td><span class="badge ${statusBadgeClass(item.status)}">${esc(item.status_label)}</span></td>
+              <td>${item.doctor_review ? `<strong>${esc(item.doctor_review.reviewed_by_name)}</strong><br><small class="muted-text">${esc(item.doctor_review.recommendation || item.doctor_review.clinical_notes || "Reviewed")}</small>` : `<span class="muted-text small-text">Awaiting review</span>`}</td>
+              <td>
+                <div class="toolbar-row">
+                  <button type="button" class="btn btn-outline btn-sm xray-track-btn" data-id="${esc(item.id)}">Track</button>
+                  <button type="button" class="btn btn-ghost btn-sm xray-del-btn" data-id="${esc(item.id)}" aria-label="Delete ${esc(item.id)}">✕</button>
+                </div>
+              </td>
             </tr>
           `).join("")}
         </tbody>
       </table>
     `;
+
+    wrap.querySelectorAll(".xray-track-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const sub = state.xrays.find((x) => x.id === btn.dataset.id);
+        if (sub) {
+          state.latestXray = sub;
+          renderLatestXrayResult();
+          openXrayModal(sub);
+        }
+      });
+    });
+
+    wrap.querySelectorAll(".xray-del-btn").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        try {
+          await api(`/api/xray/submissions/${encodeURIComponent(btn.dataset.id)}`, { method: "DELETE" });
+          state.xrays = state.xrays.filter((x) => x.id !== btn.dataset.id);
+          if (state.latestXray?.id === btn.dataset.id) state.latestXray = state.xrays[0] || null;
+          renderSystemBadges();
+          renderOverview();
+          renderLatestXrayResult();
+          renderXrayTrackerTable();
+          renderDoctorQueue();
+          showToast("X-ray submission deleted.", "info");
+        } catch (err) {
+          showToast(err.message, "error");
+        }
+      });
+    });
+  }
+
+  function openXrayModal(sub) {
+    const dialog = document.getElementById("detail-modal");
+    document.getElementById("modal-title").textContent = `${sub.id} · ${sub.case_label}`;
+    const timeline = (sub.tracking_history || []).map((ev) => `
+      <div class="audit-item">
+        <div class="audit-top">
+          <span>${esc(ev.status_label)} · ${esc(ev.actor_name)} (${esc(ev.actor_role)})</span>
+          <span class="audit-time">${esc(formatTime(ev.timestamp))}</span>
+        </div>
+        <div class="muted-text small-text">${esc(ev.comment)}</div>
+      </div>
+    `).join("");
+
+    document.getElementById("modal-body").innerHTML = `
+      <div class="xray-compare-grid">
+        <div class="xray-image-card">
+          <header>Original X-Ray</header>
+          <img src="${xrayImageUrl(sub.id, "original")}" alt="Original X-ray">
+        </div>
+        <div class="xray-image-card">
+          <header>Processed Opacity Overlay</header>
+          <img src="${xrayImageUrl(sub.id, "processed")}" alt="Processed X-ray">
+        </div>
+      </div>
+      ${renderXrayMetricsHTML(sub)}
+      <h3 style="margin-top:1rem;">Tracking Timeline</h3>
+      <div class="audit-list">${timeline}</div>
+    `;
+    dialog.showModal();
+  }
+
+  function renderDoctorQueue() {
+    const wrap = document.getElementById("doctor-queue-table");
+    if (!wrap || state.user?.account_type !== "doctor") return;
+
+    const filter = document.getElementById("doctor-status-filter")?.value || "all";
+    const query = (document.getElementById("doctor-search")?.value || "").trim().toLowerCase();
+
+    const filtered = state.xrays.filter((item) => {
+      if (filter !== "all" && item.status !== filter) return false;
+      if (!query) return true;
+      return (
+        item.id.toLowerCase().includes(query) ||
+        (item.patient_name || "").toLowerCase().includes(query) ||
+        (item.patient_email || "").toLowerCase().includes(query) ||
+        (item.case_label || "").toLowerCase().includes(query)
+      );
+    });
+
+    if (!filtered.length) {
+      wrap.innerHTML = `<div class="empty-state"><p class="muted-text">No patient X-ray submissions match the current filter.</p></div>`;
+    } else {
+      wrap.innerHTML = `
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th><th>Patient / User</th><th>Case Label</th><th>Score</th>
+              <th>Status</th><th>Uploaded</th><th>Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${filtered.map((item) => `
+              <tr>
+                <td><code>${esc(item.id)}</code></td>
+                <td><strong>${esc(item.patient_name)}</strong><br><small class="muted-text">${esc(item.patient_email)}</small></td>
+                <td>${esc(item.case_label)}<br><small class="muted-text">${esc(item.original_filename)}</small></td>
+                <td><strong>${esc(item.combined_score_percent)}%</strong><br><small class="muted-text">${esc(item.band)}</small></td>
+                <td><span class="badge ${statusBadgeClass(item.status)}">${esc(item.status_label)}</span></td>
+                <td>${esc(formatTime(item.timestamp))}</td>
+                <td><button type="button" class="btn btn-primary btn-sm doc-inspect-btn" data-id="${esc(item.id)}">Review X-Ray</button></td>
+              </tr>
+            `).join("")}
+          </tbody>
+        </table>
+      `;
+
+      wrap.querySelectorAll(".doc-inspect-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const found = state.xrays.find((x) => x.id === btn.dataset.id);
+          if (found) openDoctorWorkspace(found);
+        });
+      });
+    }
+
+    if (state.activeDoctorCase) {
+      openDoctorWorkspace(state.activeDoctorCase);
+    }
+  }
+
+  function openDoctorWorkspace(sub) {
+    state.activeDoctorCase = sub;
+    const panel = document.getElementById("doctor-review-workspace");
+    panel.hidden = false;
+    document.getElementById("doc-review-title").textContent = `${sub.id} · ${sub.case_label}`;
+    document.getElementById("doc-review-subtitle").textContent =
+      `Uploaded by ${sub.patient_name} (${sub.patient_email}) on ${formatTime(sub.timestamp)}`;
+
+    const pill = document.getElementById("doc-review-status-pill");
+    pill.textContent = sub.status_label;
+    pill.className = `badge ${statusBadgeClass(sub.status)}`;
+
+    document.getElementById("doc-review-images").innerHTML = `
+      <div class="xray-image-card">
+        <header>Patient Original X-Ray (${esc(sub.original_filename)})</header>
+        <img src="${xrayImageUrl(sub.id, "original")}" alt="Original patient X-ray">
+      </div>
+      <div class="xray-image-card">
+        <header>Processed Lung-Field &amp; Opacity Heatmap</header>
+        <img src="${xrayImageUrl(sub.id, "processed")}" alt="Processed patient X-ray heatmap">
+      </div>
+    `;
+
+    const m = sub.image_metrics || {};
+    const sym = sub.symptom_screening;
+    document.getElementById("doc-review-metrics").innerHTML = `
+      <div class="batch-kpi-strip">
+        <div class="mini-kpi"><span>Combined Score</span><strong>${esc(sub.combined_score_percent)}%</strong></div>
+        <div class="mini-kpi"><span>Imaging Score</span><strong>${esc(m.imaging_score_percent ?? 0)}%</strong></div>
+        <div class="mini-kpi"><span>Upper Opacity</span><strong>${Number(m.upper_zone_opacity || 0).toFixed(2)}</strong></div>
+        <div class="mini-kpi"><span>Asymmetry</span><strong>${Number(m.bilateral_asymmetry || 0).toFixed(3)}</strong></div>
+      </div>
+      ${sub.notes ? `<p style="margin-top:0.65rem;"><strong>User Notes:</strong> ${esc(sub.notes)}</p>` : ""}
+      ${sym ? `<p class="muted-text small-text"><strong>Linked Symptom Score:</strong> ${esc(sym.score_percent)}% (${esc(sym.class_label)})</p>` : ""}
+      <ul class="xray-findings-list">${(m.findings || []).map((f) => `<li>${esc(f)}</li>`).join("")}</ul>
+    `;
+
+    document.getElementById("doc-review-timeline").innerHTML = (sub.tracking_history || []).map((ev) => `
+      <div class="audit-item">
+        <div class="audit-top">
+          <span>${esc(ev.status_label)} · ${esc(ev.actor_name)}</span>
+          <span class="audit-time">${esc(formatTime(ev.timestamp))}</span>
+        </div>
+        <div class="muted-text small-text">${esc(ev.comment)}</div>
+      </div>
+    `).join("");
+
+    document.getElementById("doc-status-select").value = sub.status === "pending_review" ? "under_review" : sub.status;
+    document.getElementById("doc-recommendation").value = sub.doctor_review?.recommendation || "";
+    document.getElementById("doc-clinical-notes").value = sub.doctor_review?.clinical_notes || "";
   }
 
   // ---------- History ----------
@@ -1049,6 +1383,13 @@
     document.getElementById("tab-login").addEventListener("click", () => switchAuthTab("login"));
     document.getElementById("tab-register").addEventListener("click", () => switchAuthTab("register"));
 
+    document.querySelectorAll("[data-login-portal]").forEach((btn) => {
+      btn.addEventListener("click", () => setLoginPortal(btn.dataset.loginPortal));
+    });
+    document.querySelectorAll("[data-register-portal]").forEach((btn) => {
+      btn.addEventListener("click", () => setRegisterPortal(btn.dataset.registerPortal));
+    });
+
     document.querySelectorAll(".password-toggle").forEach((btn) => {
       btn.addEventListener("click", () => {
         const input = document.getElementById(btn.dataset.target);
@@ -1068,7 +1409,10 @@
       try {
         const email = document.getElementById("login-email").value.trim();
         const password = document.getElementById("login-password").value;
-        const res = await api("/api/auth/login", { method: "POST", json: { email, password } });
+        const res = await api("/api/auth/login", {
+          method: "POST",
+          json: { email, password, account_type: state.loginPortal },
+        });
         showToast(`Welcome back, ${res.user.full_name}`, "success");
         enterApp(res.user, res.token);
       } catch (err) {
@@ -1094,6 +1438,7 @@
             department: document.getElementById("reg-dept").value.trim(),
             email: document.getElementById("reg-email").value.trim(),
             password: document.getElementById("reg-password").value,
+            account_type: state.registerPortal,
           },
         });
         showToast(`Account created for ${res.user.full_name}`, "success");
@@ -1221,64 +1566,115 @@
 
     document.getElementById("print-report-btn").addEventListener("click", () => window.print());
 
-    document.getElementById("batch-upload-btn").addEventListener("click", async () => {
-      const errBox = document.getElementById("batch-error");
-      errBox.hidden = true;
-      const file = document.getElementById("batch-file-input").files?.[0];
+    const xrayInput = document.getElementById("xray-file-input");
+    const dropzone = document.getElementById("xray-dropzone");
+    function updateLocalXrayPreview(file) {
+      const wrap = document.getElementById("xray-local-preview-wrap");
+      const img = document.getElementById("xray-local-preview-img");
+      const meta = document.getElementById("xray-local-preview-meta");
+      if (state.localPreviewUrl) {
+        URL.revokeObjectURL(state.localPreviewUrl);
+        state.localPreviewUrl = null;
+      }
       if (!file) {
-        errBox.textContent = "Select a CSV file first.";
+        wrap.hidden = true;
+        return;
+      }
+      state.localPreviewUrl = URL.createObjectURL(file);
+      img.src = state.localPreviewUrl;
+      meta.textContent = `${file.name} · ${(file.size / 1024).toFixed(1)} KB`;
+      wrap.hidden = false;
+    }
+
+    xrayInput.addEventListener("change", () => updateLocalXrayPreview(xrayInput.files?.[0]));
+    dropzone.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      dropzone.classList.add("is-dragover");
+    });
+    dropzone.addEventListener("dragleave", () => dropzone.classList.remove("is-dragover"));
+    dropzone.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dropzone.classList.remove("is-dragover");
+      const dropped = e.dataTransfer?.files?.[0];
+      if (dropped) {
+        const dt = new DataTransfer();
+        dt.items.add(dropped);
+        xrayInput.files = dt.files;
+        updateLocalXrayPreview(dropped);
+      }
+    });
+
+    document.getElementById("xray-upload-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const errBox = document.getElementById("xray-error");
+      errBox.hidden = true;
+      const file = xrayInput.files?.[0];
+      if (!file) {
+        errBox.textContent = "Select a chest X-ray image file first.";
         errBox.hidden = false;
         return;
       }
-      const fd = new FormData();
-      fd.append("file", file);
+      const btn = document.getElementById("xray-upload-btn");
+      btn.disabled = true;
       try {
-        const batch = await api("/api/batch/upload", { method: "POST", body: fd });
-        renderBatchResults(batch);
-        showToast(`Screened ${batch.processed_count} rows from ${batch.source}`, "success");
+        const fd = new FormData();
+        fd.append("file", file);
+        fd.append("case_label", document.getElementById("xray-case-label").value.trim());
+        fd.append("notes", document.getElementById("xray-notes").value.trim());
+        const attachSym = document.getElementById("xray-include-symptoms").checked;
+        fd.append("include_symptoms", String(attachSym));
+        if (attachSym) {
+          fd.append("symptoms_json", JSON.stringify(getScreeningFormValues()));
+        }
+        const res = await api("/api/xray/upload", { method: "POST", body: fd });
+        state.latestXray = res.submission;
+        state.xrays.unshift(res.submission);
+        renderSystemBadges();
+        renderOverview();
+        renderLatestXrayResult();
+        renderXrayTrackerTable();
+        renderDoctorQueue();
+        showToast(`X-ray ${res.submission.id} processed & sent to Doctor Queue`, "success");
       } catch (err) {
         errBox.textContent = err.message;
         errBox.hidden = false;
+      } finally {
+        btn.disabled = false;
       }
     });
 
-    document.getElementById("batch-sample-btn").addEventListener("click", async () => {
-      const errBox = document.getElementById("batch-error");
-      errBox.hidden = true;
-      try {
-        const batch = await api("/api/batch/sample", { method: "POST" });
-        renderBatchResults(batch);
-        showToast(`Screened ${batch.processed_count} sample rows`, "success");
-      } catch (err) {
-        errBox.textContent = err.message;
-        errBox.hidden = false;
-      }
-    });
+    document.getElementById("xray-refresh-btn").addEventListener("click", refreshAllWorkspaceData);
+    document.getElementById("doctor-refresh-btn").addEventListener("click", refreshAllWorkspaceData);
+    document.getElementById("doctor-status-filter").addEventListener("change", renderDoctorQueue);
+    document.getElementById("doctor-search").addEventListener("input", renderDoctorQueue);
 
-    document.getElementById("batch-paste-form").addEventListener("submit", async (e) => {
+    document.getElementById("doctor-review-form").addEventListener("submit", async (e) => {
       e.preventDefault();
-      const errBox = document.getElementById("batch-error");
-      errBox.hidden = true;
+      if (!state.activeDoctorCase) return;
+      const btn = document.getElementById("doc-submit-review-btn");
+      btn.disabled = true;
       try {
-        const batch = await api("/api/batch/text", {
+        const res = await api(`/api/xray/submissions/${encodeURIComponent(state.activeDoctorCase.id)}/review`, {
           method: "POST",
-          json: { csv_text: document.getElementById("batch-paste-text").value, source_name: "pasted_cohort.csv" },
+          json: {
+            status: document.getElementById("doc-status-select").value,
+            recommendation: document.getElementById("doc-recommendation").value.trim(),
+            clinical_notes: document.getElementById("doc-clinical-notes").value.trim(),
+          },
         });
-        renderBatchResults(batch);
-        showToast(`Screened ${batch.processed_count} pasted rows`, "success");
+        const updated = res.submission;
+        state.xrays = state.xrays.map((x) => (x.id === updated.id ? updated : x));
+        state.activeDoctorCase = updated;
+        renderSystemBadges();
+        renderOverview();
+        renderXrayTrackerTable();
+        renderDoctorQueue();
+        showToast(`Saved clinical review for ${updated.id}`, "success");
       } catch (err) {
-        errBox.textContent = err.message;
-        errBox.hidden = false;
+        showToast(err.message, "error");
+      } finally {
+        btn.disabled = false;
       }
-    });
-
-    document.getElementById("batch-export-btn").addEventListener("click", () => {
-      if (!state.lastBatch || !state.lastBatch.results?.length) return;
-      const rows = state.lastBatch.results;
-      const keys = Object.keys(rows[0].inputs);
-      const header = ["row", ...keys, "score_percent", "class_label", "top_driver"].join(",");
-      const body = rows.map((r) => [r.row, ...keys.map((k) => r.inputs[k]), r.score_percent, `"${r.class_label}"`, `"${r.top_driver}"`].join(",")).join("\n");
-      downloadFile("batch_screening_results.csv", `${header}\n${body}\n`, "text/csv");
     });
 
     document.getElementById("history-search").addEventListener("input", renderHistoryTable);

@@ -16,15 +16,25 @@ from config import (
     RAW_DATA_PATH,
     REPORT_DIR,
     TEMPLATE_DATA_PATH,
+    XRAY_UPLOAD_DIR,
 )
 from src.fuzzy.fuzzy_engine import _high, _low, _medium, add_fuzzy_features
+from src.imaging.xray_processor import process_xray_image
 from src.utils.helpers import severity_label
 from src.utils.validation import validate_patient_input
 
 STATE_DIR = PROJECT_ROOT / "data" / "processed"
 HISTORY_FILE = STATE_DIR / "screening_history.json"
+XRAY_HISTORY_FILE = STATE_DIR / "xray_submissions.json"
 AUDIT_FILE = STATE_DIR / "audit_log.json"
 SAMPLE_PATH = PROJECT_ROOT / "data" / "sample" / "sample_patients.csv"
+
+XRAY_STATUS_LABELS = {
+    "pending_review": "Pending Doctor Review",
+    "under_review": "Under Doctor Review",
+    "follow_up": "Follow-up Recommended",
+    "cleared": "Reviewed — Low Concern",
+}
 
 FEATURE_LABELS = {
     "cough_duration_weeks": "Cough Duration (Weeks)",
@@ -93,7 +103,7 @@ def get_audit_log(user_email: Optional[str] = None, limit: int = 50) -> List[Dic
 
 def _check_ml_packages() -> Dict[str, bool]:
     available = {}
-    for pkg in ("sklearn", "joblib", "shap", "matplotlib", "streamlit"):
+    for pkg in ("sklearn", "joblib", "shap", "matplotlib", "streamlit", "PIL"):
         try:
             __import__(pkg)
             available[pkg] = True
@@ -400,67 +410,279 @@ def clear_screening_history(user_email: str) -> int:
     return removed
 
 
-def run_batch_csv(csv_text: str, user_email: str, source_name: str = "uploaded.csv") -> Dict[str, Any]:
-    try:
-        df = pd.read_csv(io.StringIO(csv_text))
-    except Exception as exc:
-        raise ValueError(f"Could not parse CSV: {exc}")
+def build_xray_analysis_summary(
+    image_metrics: Dict[str, Any],
+    symptom_result: Optional[Dict[str, Any]],
+    combined_percent: float,
+    prediction: int,
+    band: str,
+) -> Dict[str, Any]:
+    """Generate structured plain-language TB vs Non-TB pattern analysis."""
+    img_pct = float(image_metrics.get("imaging_score_percent", 0.0))
+    up_asym = float(image_metrics.get("upper_asymmetry", image_metrics.get("bilateral_asymmetry", 0.0)))
+    up_p90 = float(image_metrics.get("upper_p90_asymmetry", 0.0))
+    up_het = float(image_metrics.get("upper_heterogeneity", 0.0))
+    edge = float(image_metrics.get("upper_edge_density", image_metrics.get("edge_density", 0.0)))
 
-    missing = [col for col in NUMERIC_FEATURES if col not in df.columns]
-    if missing:
-        raise ValueError(f"CSV is missing required feature columns: {missing}")
+    verdict = (
+        f"TB-Labelled Pattern Detected ({combined_percent}%)"
+        if prediction == 1
+        else f"Non-TB-Labelled Pattern ({combined_percent}%)"
+    )
+    if symptom_result is not None:
+        sym_pct = float(symptom_result.get("score_percent", 0.0))
+        score_formula = (
+            f"Combined score = 60% X-Ray Image ({img_pct}%) + 40% Symptom Profile ({sym_pct}%) = {combined_percent}%."
+        )
+    else:
+        score_formula = f"Image-only analysis score = {img_pct}% (50.0% cutoff for TB-labelled pattern)."
 
-    if len(df) == 0:
-        raise ValueError("CSV contains zero rows.")
-    if len(df) > 250:
-        df = df.head(250)
+    highlights = [
+        f"Threshold comparison: {combined_percent}% is {'at or above' if prediction == 1 else 'below'} the 50.0% pattern cutoff ({band}).",
+        f"Upper-lung bilateral asymmetry is {up_asym:.3f} (focal 90th-pct {up_p90:.2f} — {'elevated upper-lobe asymmetry' if up_asym >= 0.50 else 'low/moderate upper-lobe asymmetry'}).",
+        f"Upper-lung scarring/texture heterogeneity is {up_het:.3f} with gradient density {edge:.3f}.",
+    ]
+    return {
+        "verdict": verdict,
+        "tb_probability_percent": combined_percent,
+        "non_tb_percent": round(100.0 - combined_percent, 1),
+        "threshold_percent": 50.0,
+        "score_formula": score_formula,
+        "highlights": highlights,
+    }
 
-    results = []
-    errors = []
-    for idx, row in df.iterrows():
-        payload = {col: row[col] for col in NUMERIC_FEATURES}
-        try:
-            rec = run_screening(
-                payload,
-                user_email=user_email,
-                case_label=f"{source_name} · Row {idx + 1}",
-                save_history=False,
-            )
-            results.append(
-                {
-                    "row": int(idx + 1),
-                    "inputs": rec["inputs"],
-                    "prediction": rec["prediction"],
-                    "class_label": rec["class_label"],
-                    "score": rec["score"],
-                    "score_percent": rec["score_percent"],
-                    "band": rec["band"],
-                    "top_driver": rec["contributions"][0]["label"] if rec["contributions"] else "-",
-                    "engine_mode": rec["engine_mode"],
-                }
-            )
-        except Exception as exc:
-            errors.append({"row": int(idx + 1), "error": str(exc)})
 
-    flagged = sum(1 for r in results if r["prediction"] == 1)
-    avg_score = round(sum(r["score_percent"] for r in results) / len(results), 1) if results else 0.0
+def submit_xray_screening(
+    image_bytes: bytes,
+    filename: str,
+    user_email: str,
+    user_name: str,
+    case_label: str = "",
+    notes: str = "",
+    symptoms: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """Process an uploaded chest X-ray image, optionally fuse symptom screening, and save for doctor tracking."""
+    submission_id = f"XRAY-{secrets.token_hex(4).upper()}"
+    now = int(time.time())
+    image_metrics = process_xray_image(
+        image_bytes=image_bytes,
+        filename=filename or "xray.png",
+        submission_id=submission_id,
+        output_dir=XRAY_UPLOAD_DIR,
+    )
+
+    symptom_result = None
+    if symptoms is not None:
+        symptom_result = run_screening(
+            symptoms,
+            user_email=user_email,
+            case_label=case_label.strip() or f"X-Ray Linked ({submission_id})",
+            notes=notes,
+            save_history=True,
+        )
+        combined_score = round(0.60 * image_metrics["imaging_score"] + 0.40 * symptom_result["score"], 4)
+    else:
+        combined_score = image_metrics["imaging_score"]
+
+    combined_percent = round(combined_score * 100.0, 1)
+    prediction = 1 if combined_score >= 0.50 else 0
+    if combined_score >= 0.65:
+        band = "Elevated Pattern Score"
+    elif combined_score >= 0.40:
+        band = "Moderate / Borderline Pattern"
+    else:
+        band = "Low Pattern Score"
+
+    clean_label = case_label.strip() or Path(filename or "Chest X-Ray").stem[:60] or "Chest X-Ray Upload"
+    analysis_summary = build_xray_analysis_summary(
+        image_metrics=image_metrics,
+        symptom_result=symptom_result,
+        combined_percent=combined_percent,
+        prediction=prediction,
+        band=band,
+    )
+    record = {
+        "id": submission_id,
+        "timestamp": now,
+        "updated_at": now,
+        "patient_email": user_email,
+        "patient_name": user_name,
+        "case_label": clean_label,
+        "notes": notes.strip(),
+        "original_filename": Path(filename or "xray.png").name,
+        "original_image_name": image_metrics["original_image_name"],
+        "processed_image_name": image_metrics["processed_image_name"],
+        "image_metrics": image_metrics,
+        "symptom_screening": symptom_result,
+        "combined_score": combined_score,
+        "combined_score_percent": combined_percent,
+        "prediction": prediction,
+        "class_label": "TB-labelled pattern" if prediction == 1 else "Non-TB-labelled pattern",
+        "band": band,
+        "analysis_summary": analysis_summary,
+        "status": "pending_review",
+        "status_label": XRAY_STATUS_LABELS["pending_review"],
+        "doctor_review": None,
+        "tracking_history": [
+            {
+                "timestamp": now,
+                "actor_email": user_email,
+                "actor_name": user_name,
+                "actor_role": "user",
+                "status": "pending_review",
+                "status_label": XRAY_STATUS_LABELS["pending_review"],
+                "comment": (
+                    f"X-ray '{Path(filename or 'xray.png').name}' uploaded and processed "
+                    f"(Image score: {image_metrics['imaging_score_percent']}%)."
+                ),
+            }
+        ],
+        "disclaimer": (
+            "Research prototype image-processing output only — NOT a radiological or medical diagnosis. "
+            "Must be reviewed by a qualified doctor alongside clinical and laboratory testing."
+        ),
+    }
+
+    submissions = _load_json(XRAY_HISTORY_FILE, [])
+    if not isinstance(submissions, list):
+        submissions = []
+    submissions.insert(0, record)
+    _save_json(XRAY_HISTORY_FILE, submissions[:500])
+
     log_audit(
         user_email,
-        "Batch CSV Screening",
-        f"Processed {len(results)} rows from {source_name} ({flagged} TB-labelled)",
-        category="batch",
+        "Upload & Process X-Ray",
+        f"{submission_id} ({clean_label}) -> {combined_percent}% [{record['status_label']}]",
+        category="xray",
     )
-    return {
-        "source": source_name,
-        "total_rows": len(df),
-        "processed_count": len(results),
-        "error_count": len(errors),
-        "tb_labelled_count": flagged,
-        "non_tb_count": len(results) - flagged,
-        "average_score_percent": avg_score,
-        "results": results,
-        "errors": errors,
-    }
+    return record
+
+
+def list_xray_submissions(
+    viewer_email: str,
+    account_type: str,
+    status_filter: Optional[str] = None,
+    limit: int = 200,
+) -> List[Dict[str, Any]]:
+    submissions = _load_json(XRAY_HISTORY_FILE, [])
+    if not isinstance(submissions, list):
+        return []
+    if account_type != "doctor":
+        submissions = [s for s in submissions if s.get("patient_email") == viewer_email]
+    if status_filter and status_filter != "all":
+        submissions = [s for s in submissions if s.get("status") == status_filter]
+    return submissions[:limit]
+
+
+def get_xray_submission(
+    submission_id: str,
+    viewer_email: str,
+    account_type: str,
+) -> Optional[Dict[str, Any]]:
+    submissions = _load_json(XRAY_HISTORY_FILE, [])
+    if not isinstance(submissions, list):
+        return None
+    for item in submissions:
+        if item.get("id") == submission_id:
+            if account_type == "doctor" or item.get("patient_email") == viewer_email:
+                return item
+            return None
+    return None
+
+
+def review_xray_submission(
+    submission_id: str,
+    doctor_email: str,
+    doctor_name: str,
+    status: str,
+    clinical_notes: str = "",
+    recommendation: str = "",
+) -> Dict[str, Any]:
+    clean_status = status.strip().lower()
+    if clean_status not in XRAY_STATUS_LABELS:
+        raise ValueError(f"Invalid review status '{status}'.")
+
+    submissions = _load_json(XRAY_HISTORY_FILE, [])
+    if not isinstance(submissions, list):
+        raise ValueError("Submission not found.")
+
+    now = int(time.time())
+    updated_item = None
+    for idx, item in enumerate(submissions):
+        if item.get("id") == submission_id:
+            label = XRAY_STATUS_LABELS[clean_status]
+            review = {
+                "reviewed_by_email": doctor_email,
+                "reviewed_by_name": doctor_name,
+                "reviewed_at": now,
+                "status": clean_status,
+                "status_label": label,
+                "clinical_notes": clinical_notes.strip(),
+                "recommendation": recommendation.strip(),
+            }
+            item["status"] = clean_status
+            item["status_label"] = label
+            item["updated_at"] = now
+            item["doctor_review"] = review
+            history_list = item.get("tracking_history")
+            if not isinstance(history_list, list):
+                history_list = []
+            history_list.append(
+                {
+                    "timestamp": now,
+                    "actor_email": doctor_email,
+                    "actor_name": doctor_name,
+                    "actor_role": "doctor",
+                    "status": clean_status,
+                    "status_label": label,
+                    "comment": clinical_notes.strip() or f"Doctor updated status to {label}.",
+                }
+            )
+            item["tracking_history"] = history_list
+            submissions[idx] = item
+            updated_item = item
+            break
+
+    if updated_item is None:
+        raise ValueError("X-ray submission not found.")
+
+    _save_json(XRAY_HISTORY_FILE, submissions)
+    log_audit(
+        doctor_email,
+        "Doctor X-Ray Review",
+        f"{submission_id} -> {updated_item['status_label']}",
+        category="doctor_review",
+    )
+    return updated_item
+
+
+def delete_xray_submission(submission_id: str, actor_email: str, account_type: str) -> bool:
+    submissions = _load_json(XRAY_HISTORY_FILE, [])
+    if not isinstance(submissions, list):
+        return False
+    target = None
+    kept = []
+    for item in submissions:
+        if item.get("id") == submission_id and (
+            account_type == "doctor" or item.get("patient_email") == actor_email
+        ):
+            target = item
+        else:
+            kept.append(item)
+    if target is None:
+        return False
+    _save_json(XRAY_HISTORY_FILE, kept)
+    for key in ("original_image_name", "processed_image_name"):
+        fname = target.get(key)
+        if fname:
+            fpath = XRAY_UPLOAD_DIR / fname
+            if fpath.exists():
+                try:
+                    fpath.unlink()
+                except OSError:
+                    pass
+    log_audit(actor_email, "Delete X-Ray Submission", f"Removed {submission_id}", category="xray")
+    return True
 
 
 def get_sample_patients() -> List[Dict[str, Any]]:

@@ -1,12 +1,13 @@
+import json
 from pathlib import Path
 from typing import Any, Dict, Optional
 
-from fastapi import Depends, FastAPI, File, Header, HTTPException, UploadFile
+from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Query, Request, UploadFile
 from fastapi.responses import FileResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from config import PROJECT_ROOT
+from config import PROJECT_ROOT, XRAY_UPLOAD_DIR
 from src.auth_service import (
     authenticate_token,
     change_user_password,
@@ -17,17 +18,21 @@ from src.auth_service import (
     update_user_profile,
 )
 from src.web_service import (
-    SAMPLE_PATH,
+    XRAY_STATUS_LABELS,
     clear_screening_history,
     delete_screening_record,
+    delete_xray_submission,
     get_audit_log,
     get_sample_patients,
     get_screening_history,
     get_system_status,
     get_template_csv,
+    get_xray_submission,
+    list_xray_submissions,
     log_audit,
-    run_batch_csv,
+    review_xray_submission,
     run_screening,
+    submit_xray_screening,
     trigger_model_training,
     validate_and_save_dataset,
 )
@@ -41,17 +46,28 @@ app = FastAPI(
 )
 
 
+@app.middleware("http")
+async def disable_ui_caching(request: Request, call_next):
+    response = await call_next(request)
+    if request.url.path == "/" or request.url.path.startswith("/static/") or not request.url.path.startswith("/api/"):
+        response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+        response.headers["Pragma"] = "no-cache"
+    return response
+
+
 class LoginRequest(BaseModel):
     email: str
     password: str
+    account_type: Optional[str] = None
 
 
 class RegisterRequest(BaseModel):
     email: str
     password: str = Field(min_length=6)
     full_name: str = Field(min_length=2)
-    role: str = "Researcher"
-    department: str = "Clinical AI Research"
+    role: str = ""
+    department: str = ""
+    account_type: str = "user"
 
 
 class ProfileUpdateRequest(BaseModel):
@@ -78,9 +94,10 @@ class ScreeningRequest(BaseModel):
     notes: str = ""
 
 
-class BatchTextRequest(BaseModel):
-    csv_text: str
-    source_name: str = "pasted_batch.csv"
+class XRayReviewRequest(BaseModel):
+    status: str
+    clinical_notes: str = ""
+    recommendation: str = ""
 
 
 def _extract_token(authorization: Optional[str]) -> Optional[str]:
@@ -112,8 +129,17 @@ def demo_accounts() -> Dict[str, Any]:
 @app.post("/api/auth/login")
 def api_login(payload: LoginRequest) -> Dict[str, Any]:
     try:
-        res = login_user(payload.email, payload.password)
-        log_audit(res["user"]["email"], "Sign In", "User authenticated successfully", category="auth")
+        res = login_user(
+            payload.email,
+            payload.password,
+            expected_account_type=payload.account_type,
+        )
+        log_audit(
+            res["user"]["email"],
+            f"Sign In ({res['user']['account_type'].title()})",
+            "User authenticated successfully",
+            category="auth",
+        )
         return res
     except ValueError as exc:
         raise HTTPException(status_code=401, detail=str(exc))
@@ -128,8 +154,14 @@ def api_register(payload: RegisterRequest) -> Dict[str, Any]:
             full_name=payload.full_name,
             role=payload.role,
             department=payload.department,
+            account_type=payload.account_type,
         )
-        log_audit(res["user"]["email"], "Account Created", "Registered new researcher profile", category="auth")
+        log_audit(
+            res["user"]["email"],
+            f"Account Created ({res['user']['account_type'].title()})",
+            f"Registered new {res['user']['account_type']} profile",
+            category="auth",
+        )
         return res
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
@@ -187,11 +219,21 @@ def api_system_status(user: Dict[str, Any] = Depends(require_user)) -> Dict[str,
     status = get_system_status()
     history = get_screening_history(user["email"], limit=500)
     tb_count = sum(1 for item in history if item.get("prediction") == 1)
+    account_type = user.get("account_type", "user")
+    xrays = list_xray_submissions(user["email"], account_type, limit=500)
     status["user_stats"] = {
         "total_screenings": len(history),
         "tb_labelled_count": tb_count,
         "non_tb_count": len(history) - tb_count,
         "latest_screening": history[0] if history else None,
+    }
+    status["xray_stats"] = {
+        "total_submissions": len(xrays),
+        "pending_review": sum(1 for x in xrays if x.get("status") == "pending_review"),
+        "under_review": sum(1 for x in xrays if x.get("status") == "under_review"),
+        "follow_up": sum(1 for x in xrays if x.get("status") == "follow_up"),
+        "cleared": sum(1 for x in xrays if x.get("status") == "cleared"),
+        "latest_submission": xrays[0] if xrays else None,
     }
     return status
 
@@ -220,39 +262,116 @@ def api_screen(
         raise HTTPException(status_code=400, detail=str(exc))
 
 
-@app.post("/api/batch/upload")
-async def api_batch_upload(
+@app.post("/api/xray/upload")
+async def api_xray_upload(
     file: UploadFile = File(...),
+    case_label: str = Form(""),
+    notes: str = Form(""),
+    include_symptoms: bool = Form(False),
+    symptoms_json: str = Form(""),
     user: Dict[str, Any] = Depends(require_user),
 ) -> Dict[str, Any]:
     raw = await file.read()
+    symptoms = None
+    if include_symptoms and symptoms_json.strip():
+        try:
+            symptoms = json.loads(symptoms_json)
+        except json.JSONDecodeError as exc:
+            raise HTTPException(status_code=400, detail=f"Invalid symptom payload: {exc}")
     try:
-        text = raw.decode("utf-8")
-    except UnicodeDecodeError:
-        text = raw.decode("latin-1")
-    try:
-        return run_batch_csv(text, user_email=user["email"], source_name=file.filename or "uploaded.csv")
+        record = submit_xray_screening(
+            image_bytes=raw,
+            filename=file.filename or "xray.png",
+            user_email=user["email"],
+            user_name=user.get("full_name", user["email"]),
+            case_label=case_label,
+            notes=notes,
+            symptoms=symptoms,
+        )
+        return {"submission": record}
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
 
 
-@app.post("/api/batch/sample")
-def api_batch_sample(user: Dict[str, Any] = Depends(require_user)) -> Dict[str, Any]:
-    if not SAMPLE_PATH.exists():
-        raise HTTPException(status_code=404, detail="Sample CSV file not found.")
-    text = SAMPLE_PATH.read_text(encoding="utf-8")
-    return run_batch_csv(text, user_email=user["email"], source_name="sample_patients.csv")
-
-
-@app.post("/api/batch/text")
-def api_batch_text(
-    payload: BatchTextRequest,
+@app.get("/api/xray/submissions")
+def api_xray_list(
+    status: Optional[str] = Query(default=None),
     user: Dict[str, Any] = Depends(require_user),
 ) -> Dict[str, Any]:
+    items = list_xray_submissions(
+        viewer_email=user["email"],
+        account_type=user.get("account_type", "user"),
+        status_filter=status,
+        limit=250,
+    )
+    return {"items": items, "status_labels": XRAY_STATUS_LABELS}
+
+
+@app.get("/api/xray/submissions/{submission_id}")
+def api_xray_detail(
+    submission_id: str,
+    user: Dict[str, Any] = Depends(require_user),
+) -> Dict[str, Any]:
+    item = get_xray_submission(submission_id, user["email"], user.get("account_type", "user"))
+    if not item:
+        raise HTTPException(status_code=404, detail="X-ray submission not found.")
+    return {"submission": item}
+
+
+@app.post("/api/xray/submissions/{submission_id}/review")
+def api_xray_review(
+    submission_id: str,
+    payload: XRayReviewRequest,
+    user: Dict[str, Any] = Depends(require_user),
+) -> Dict[str, Any]:
+    if user.get("account_type") != "doctor":
+        raise HTTPException(status_code=403, detail="Only Doctor accounts can submit clinical X-ray reviews.")
     try:
-        return run_batch_csv(payload.csv_text, user_email=user["email"], source_name=payload.source_name)
+        updated = review_xray_submission(
+            submission_id=submission_id,
+            doctor_email=user["email"],
+            doctor_name=user.get("full_name", user["email"]),
+            status=payload.status,
+            clinical_notes=payload.clinical_notes,
+            recommendation=payload.recommendation,
+        )
+        return {"submission": updated}
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
+
+
+@app.delete("/api/xray/submissions/{submission_id}")
+def api_xray_delete(
+    submission_id: str,
+    user: Dict[str, Any] = Depends(require_user),
+) -> Dict[str, Any]:
+    deleted = delete_xray_submission(submission_id, user["email"], user.get("account_type", "user"))
+    if not deleted:
+        raise HTTPException(status_code=404, detail="X-ray submission not found.")
+    return {"deleted": True}
+
+
+@app.get("/api/xray/image/{submission_id}/{variant}")
+def api_xray_image(
+    submission_id: str,
+    variant: str,
+    token: Optional[str] = Query(default=None),
+    authorization: Optional[str] = Header(default=None),
+) -> FileResponse:
+    auth_token = _extract_token(authorization) or token
+    user = authenticate_token(auth_token)
+    if not user:
+        raise HTTPException(status_code=401, detail="Authentication required.")
+    if variant not in {"original", "processed"}:
+        raise HTTPException(status_code=400, detail="Variant must be 'original' or 'processed'.")
+    item = get_xray_submission(submission_id, user["email"], user.get("account_type", "user"))
+    if not item:
+        raise HTTPException(status_code=404, detail="X-ray submission not found.")
+    key = "original_image_name" if variant == "original" else "processed_image_name"
+    img_path = XRAY_UPLOAD_DIR / item[key]
+    if not img_path.exists():
+        raise HTTPException(status_code=404, detail="X-ray image file not found on disk.")
+    return FileResponse(img_path, media_type="image/png")
 
 
 @app.get("/api/history")

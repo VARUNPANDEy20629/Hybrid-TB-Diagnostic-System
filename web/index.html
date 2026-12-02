@@ -13,7 +13,7 @@
     } catch (_) {}
   </script>
   <title>PulmoFuzzy AI · Hybrid TB Research Interface</title>
-  <link rel="stylesheet" href="/static/styles.css?v=appointment-demo-2">
+  <link rel="stylesheet" href="/static/styles.css?v=xray-dual-portal-1">
 </head>
 <body>
   <!-- Live region for announcements -->
@@ -58,8 +58,8 @@
           </article>
           <article class="mini-feature-card">
             <div class="mini-step">03</div>
-            <h2>Batch &amp; Audit Ready</h2>
-            <p>Screen single cases or CSV cohorts, export structured reports, and track every session in real time.</p>
+            <h2>X-Ray Imaging &amp; Doctor Tracking</h2>
+            <p>Upload chest X-rays for automated lung-zone analysis and track clinician reviews in real time.</p>
           </article>
         </div>
       </div>
@@ -83,14 +83,25 @@
         <!-- Login Form -->
         <div id="login-form-wrap" role="tabpanel" aria-labelledby="tab-login">
           <div class="auth-header">
-            <h2>Welcome back</h2>
-            <p>Sign in to access the screening lab, fuzzy visualizer, and session reports.</p>
+            <h2>Select Login Portal</h2>
+            <p>Choose User (Patient) to upload X-rays &amp; track reviews, or Doctor to inspect patient scans.</p>
+          </div>
+
+          <div class="portal-switch" role="group" aria-label="Login perspective">
+            <button type="button" class="portal-btn is-active" data-login-portal="user" aria-pressed="true">
+              <strong>User Login</strong>
+              <small>Upload X-ray &amp; track status</small>
+            </button>
+            <button type="button" class="portal-btn" data-login-portal="doctor" aria-pressed="false">
+              <strong>Doctor Login</strong>
+              <small>Inspect X-rays &amp; review cases</small>
+            </button>
           </div>
 
           <form id="login-form" class="stack-form" novalidate>
             <div class="form-field">
-              <label for="login-email">Work or Research Email <span aria-hidden="true">*</span></label>
-              <input id="login-email" name="email" type="email" autocomplete="username" inputmode="email" placeholder="researcher@tb-lab.org" required>
+              <label for="login-email">Email Address <span aria-hidden="true">*</span></label>
+              <input id="login-email" name="email" type="email" autocomplete="username" inputmode="email" placeholder="user@tb-lab.org" required>
             </div>
 
             <div class="form-field">
@@ -104,7 +115,7 @@
             <div id="login-error" class="form-error" role="alert" hidden></div>
 
             <button id="login-submit-btn" type="submit" class="btn btn-primary btn-full">
-              Sign In to Workspace
+              Sign In as User
             </button>
           </form>
 
@@ -117,24 +128,35 @@
         <!-- Register Form -->
         <div id="register-form-wrap" role="tabpanel" aria-labelledby="tab-register" hidden>
           <div class="auth-header">
-            <h2>Create researcher account</h2>
-            <p>Set up your profile to persist screening history, themes, and audit logs.</p>
+            <h2>Create account</h2>
+            <p>Register as a User (patient self-screening) or Doctor (clinical review portal).</p>
+          </div>
+
+          <div class="portal-switch" role="group" aria-label="Registration perspective">
+            <button type="button" class="portal-btn is-active" data-register-portal="user" aria-pressed="true">
+              <strong>User Account</strong>
+              <small>Upload X-rays &amp; track</small>
+            </button>
+            <button type="button" class="portal-btn" data-register-portal="doctor" aria-pressed="false">
+              <strong>Doctor Account</strong>
+              <small>Review patient X-rays</small>
+            </button>
           </div>
 
           <form id="register-form" class="stack-form" novalidate>
             <div class="form-field">
               <label for="reg-name">Full Name <span aria-hidden="true">*</span></label>
-              <input id="reg-name" name="full_name" type="text" autocomplete="name" minlength="2" placeholder="Dr. Maya Lin" required>
+              <input id="reg-name" name="full_name" type="text" autocomplete="name" minlength="2" placeholder="Aarav Sharma" required>
             </div>
 
             <div class="form-row-2">
               <div class="form-field">
                 <label for="reg-role">Role</label>
-                <input id="reg-role" name="role" type="text" value="Researcher" placeholder="Researcher">
+                <input id="reg-role" name="role" type="text" value="Patient / User" placeholder="Patient / User">
               </div>
               <div class="form-field">
-                <label for="reg-dept">Department</label>
-                <input id="reg-dept" name="department" type="text" value="Pulmonary AI Lab" placeholder="Lab / Unit">
+                <label for="reg-dept">Department / Portal</label>
+                <input id="reg-dept" name="department" type="text" value="Self-Screening Portal" placeholder="Portal / Clinic">
               </div>
             </div>
 
@@ -200,9 +222,15 @@
           <span class="nav-icon" aria-hidden="true">◎</span>
           <span>Prediction &amp; XAI</span>
         </button>
-        <button type="button" class="nav-item" data-page="batch">
-          <span class="nav-icon" aria-hidden="true">▤</span>
-          <span>Batch CSV Screening</span>
+        <button type="button" class="nav-item" data-page="xray">
+          <span class="nav-icon" aria-hidden="true">🩻</span>
+          <span>X-Ray Upload &amp; Track</span>
+          <span id="nav-xray-count" class="nav-badge">0</span>
+        </button>
+        <button id="nav-doctor-queue-btn" type="button" class="nav-item doctor-only" data-page="doctor-queue" hidden>
+          <span class="nav-icon" aria-hidden="true">🩺</span>
+          <span>Doctor X-Ray Review</span>
+          <span id="nav-pending-count" class="nav-badge">0</span>
         </button>
         <button type="button" class="nav-item" data-page="history">
           <span class="nav-icon" aria-hidden="true">◷</span>
@@ -210,8 +238,8 @@
           <span id="nav-history-count" class="nav-badge">0</span>
         </button>
 
-        <div class="nav-group-label">ML &amp; Governance</div>
-        <button type="button" class="nav-item" data-page="insights">
+        <div class="nav-group-label doctor-only" id="nav-ml-group" hidden>ML &amp; Governance</div>
+        <button type="button" class="nav-item doctor-only" data-page="insights" hidden>
           <span class="nav-icon" aria-hidden="true">◩</span>
           <span>Model &amp; Dataset</span>
         </button>
@@ -251,6 +279,7 @@
         </div>
 
         <div class="topbar-actions">
+          <div id="portal-role-pill" class="pill-tag" title="Signed-in Perspective">User Portal</div>
           <div id="engine-status-pill" class="status-pill" title="Active Inference Engine">
             <span class="status-dot" aria-hidden="true"></span>
             <span id="engine-status-text">Checking engine...</span>
@@ -301,9 +330,9 @@
               <div id="kpi-engine-sub" class="kpi-foot">25 fuzzy + raw features active</div>
             </article>
             <article class="kpi-card">
-              <div class="kpi-label">Verified Dataset</div>
-              <div id="kpi-dataset" class="kpi-value kpi-value-sm">Not Loaded</div>
-              <div id="kpi-dataset-sub" class="kpi-foot">Upload CSV in Model Studio</div>
+              <div class="kpi-label" id="kpi-xray-label">X-Ray Submissions</div>
+              <div id="kpi-xray-total" class="kpi-value kpi-value-sm">0</div>
+              <div id="kpi-xray-sub" class="kpi-foot">0 pending doctor review</div>
             </article>
           </div>
 
@@ -327,25 +356,25 @@
                 </div>
               </div>
               <div class="quick-actions-list">
+                <button type="button" class="quick-action-card" data-nav="xray">
+                  <span class="qa-icon" aria-hidden="true">🩻</span>
+                  <span>
+                    <strong>Upload Chest X-Ray</strong>
+                    <small>Image processing, opacity heatmap &amp; doctor tracking</small>
+                  </span>
+                </button>
+                <button type="button" class="quick-action-card doctor-only" data-nav="doctor-queue" hidden>
+                  <span class="qa-icon" aria-hidden="true">🩺</span>
+                  <span>
+                    <strong>Doctor X-Ray Review Queue</strong>
+                    <small>Inspect patient X-ray uploads and add clinical verdicts</small>
+                  </span>
+                </button>
                 <button type="button" class="quick-action-card" data-nav="screening">
                   <span class="qa-icon" aria-hidden="true">✚</span>
                   <span>
                     <strong>Single Case Screening</strong>
                     <small>Interactive sliders + live fuzzy curve visualization</small>
-                  </span>
-                </button>
-                <button type="button" class="quick-action-card" data-nav="batch">
-                  <span class="qa-icon" aria-hidden="true">▤</span>
-                  <span>
-                    <strong>Batch CSV Cohort</strong>
-                    <small>Screen sample_patients.csv or upload your own CSV</small>
-                  </span>
-                </button>
-                <button type="button" class="quick-action-card" data-nav="insights">
-                  <span class="qa-icon" aria-hidden="true">◩</span>
-                  <span>
-                    <strong>Model &amp; Dataset Studio</strong>
-                    <small>Inspect schema, upload tb_dataset.csv, view metrics</small>
                   </span>
                 </button>
                 <button type="button" class="quick-action-card" data-nav="settings">
@@ -422,7 +451,7 @@
                   <button id="run-screening-btn" type="submit" class="btn btn-primary">
                     Run Hybrid Screening &amp; Explainability
                   </button>
-                  <button type="button" class="btn btn-outline" data-nav="batch">Switch to Batch CSV</button>
+                  <button type="button" class="btn btn-outline" data-nav="xray">Upload Chest X-Ray</button>
                 </div>
               </form>
             </article>
@@ -596,54 +625,145 @@
           </div>
         </section>
 
-        <!-- PAGE 4: BATCH CSV SCREENING -->
-        <section id="page-batch" class="page-section" hidden>
+        <!-- PAGE 4: CHEST X-RAY UPLOAD, IMAGE PROCESSING & TRACKING -->
+        <section id="page-xray" class="page-section" hidden>
           <div class="grid-2">
             <article class="panel">
               <div class="panel-header">
                 <div>
-                  <h2>Upload Cohort CSV</h2>
-                  <p class="panel-desc">Required columns: cough_duration_weeks and 6 severity scores (0–3)</p>
+                  <h2>Upload Chest X-Ray Image</h2>
+                  <p class="panel-desc">Supports PNG, JPG, JPEG, WEBP, BMP, TIFF (up to 15 MB). Processed and tracked for Doctor review.</p>
                 </div>
               </div>
-              <div class="batch-upload-box">
-                <input id="batch-file-input" type="file" accept=".csv" class="file-input-styled">
+
+              <form id="xray-upload-form" class="stack-form">
+                <div id="xray-dropzone" class="xray-dropzone">
+                  <input id="xray-file-input" type="file" accept="image/png,image/jpeg,image/webp,image/bmp,image/tiff,.png,.jpg,.jpeg,.webp,.bmp,.tif,.tiff" class="file-input-styled" required>
+                  <p class="muted-text small-text">Select or drop a chest radiograph image to preview and analyze lung-zone opacity.</p>
+                </div>
+
+                <div id="xray-local-preview-wrap" class="xray-preview-box" hidden>
+                  <img id="xray-local-preview-img" alt="Selected chest X-ray preview">
+                  <div id="xray-local-preview-meta" class="muted-text small-text"></div>
+                </div>
+
+                <div class="form-field">
+                  <label for="xray-case-label">Case Reference Label (Non-PII)</label>
+                  <input id="xray-case-label" type="text" placeholder="e.g., Chest-PA-Week3-Cough" maxlength="80">
+                </div>
+
+                <div class="form-field">
+                  <label for="xray-notes">Symptom Context / Notes for Doctor (Optional)</label>
+                  <textarea id="xray-notes" rows="2" placeholder="Describe cough duration or non-identifying context for the reviewing doctor..."></textarea>
+                </div>
+
+                <label class="checkbox-row">
+                  <input id="xray-include-symptoms" type="checkbox">
+                  <span>Attach current symptom slider values from TB Screening Lab</span>
+                </label>
+
+                <div id="xray-error" class="form-error" role="alert" hidden></div>
+
                 <div class="form-actions">
-                  <button id="batch-upload-btn" type="button" class="btn btn-primary">Process Uploaded CSV</button>
-                  <button id="batch-sample-btn" type="button" class="btn btn-outline">Run sample_patients.csv</button>
-                  <a href="/api/dataset/template" download="tb_dataset_template.csv" class="btn btn-ghost">⬇ Template CSV</a>
+                  <button id="xray-upload-btn" type="submit" class="btn btn-primary">Upload &amp; Process X-Ray</button>
                 </div>
-              </div>
-              <div id="batch-error" class="form-error" role="alert" hidden></div>
+              </form>
             </article>
 
             <article class="panel">
               <div class="panel-header">
                 <div>
-                  <h2>Or Paste CSV Rows Directly</h2>
-                  <p class="panel-desc">Quickly test multiple synthetic rows without creating a file</p>
+                  <h2>Image Processing Output</h2>
+                  <p class="panel-desc">Contrast enhancement, bilateral lung ROI, and opacity heatmap overlay</p>
                 </div>
               </div>
-              <form id="batch-paste-form" class="stack-form">
-                <textarea id="batch-paste-text" rows="5" spellcheck="false">cough_duration_weeks,cough_severity,fever,night_sweats,weight_loss,blood_in_sputum,fatigue
-1,1,0,0,0,0,1
-3,2,1,2,1,0,2
-6,3,2,3,2,2,3</textarea>
-                <button type="submit" class="btn btn-outline">Run Pasted CSV Rows</button>
-              </form>
+              <div id="xray-latest-result">
+                <div class="empty-state">
+                  <div class="empty-icon" aria-hidden="true">🩻</div>
+                  <p class="muted-text">Upload a chest X-ray to view the processed opacity overlay, lung-zone metrics, and tracking ID.</p>
+                </div>
+              </div>
             </article>
           </div>
 
-          <article id="batch-results-panel" class="panel" hidden>
+          <article class="panel">
             <div class="panel-header">
               <div>
-                <h2 id="batch-results-title">Batch Results</h2>
-                <p id="batch-results-subtitle" class="panel-desc"></p>
+                <h2>Tracked X-Ray Submissions</h2>
+                <p class="panel-desc">Track processing status and Doctor review notes for every uploaded X-ray</p>
               </div>
-              <button id="batch-export-btn" type="button" class="btn btn-outline btn-sm">⬇ Download Results CSV</button>
+              <button id="xray-refresh-btn" type="button" class="btn btn-outline btn-sm">↻ Refresh Tracker</button>
             </div>
-            <div id="batch-kpi-strip" class="batch-kpi-strip"></div>
-            <div id="batch-results-table" class="table-wrap"></div>
+            <div id="xray-tracker-table" class="table-wrap"></div>
+          </article>
+        </section>
+
+        <!-- PAGE 4B: DOCTOR X-RAY REVIEW & TRACKING QUEUE -->
+        <section id="page-doctor-queue" class="page-section" hidden>
+          <article class="panel">
+            <div class="panel-header">
+              <div>
+                <h2>Doctor X-Ray Review Queue</h2>
+                <p class="panel-desc">Inspect user-uploaded X-rays, processed lung-zone overlays, and submit tracked clinical reviews</p>
+              </div>
+              <div class="toolbar-row">
+                <select id="doctor-status-filter" aria-label="Filter queue by review status">
+                  <option value="all">All Submissions</option>
+                  <option value="pending_review">Pending Doctor Review</option>
+                  <option value="under_review">Under Doctor Review</option>
+                  <option value="follow_up">Follow-up Recommended</option>
+                  <option value="cleared">Reviewed — Low Concern</option>
+                </select>
+                <button id="doctor-refresh-btn" type="button" class="btn btn-outline btn-sm">↻ Refresh Queue</button>
+              </div>
+            </div>
+            <search class="search-toolbar">
+              <input id="doctor-search" type="search" placeholder="Search by submission ID, patient name/email, or case label...">
+            </search>
+            <div id="doctor-queue-table" class="table-wrap"></div>
+          </article>
+
+          <article id="doctor-review-workspace" class="panel" hidden>
+            <div class="panel-header">
+              <div>
+                <h2 id="doc-review-title">Inspect Patient X-Ray</h2>
+                <p id="doc-review-subtitle" class="panel-desc"></p>
+              </div>
+              <span id="doc-review-status-pill" class="pill-tag">Pending</span>
+            </div>
+
+            <div class="xray-compare-grid" id="doc-review-images"></div>
+
+            <div class="grid-2" style="margin-top: 1rem;">
+              <div>
+                <h3>Image Processing Telemetry &amp; Findings</h3>
+                <div id="doc-review-metrics"></div>
+                <h3 style="margin-top: 1rem;">Tracking Timeline</h3>
+                <div id="doc-review-timeline" class="audit-list"></div>
+              </div>
+
+              <form id="doctor-review-form" class="stack-form">
+                <h3>Doctor Assessment &amp; Status Update</h3>
+                <div class="form-field">
+                  <label for="doc-status-select">Tracking Status</label>
+                  <select id="doc-status-select" required>
+                    <option value="under_review">Under Doctor Review</option>
+                    <option value="follow_up">Follow-up Recommended</option>
+                    <option value="cleared">Reviewed — Low Concern</option>
+                    <option value="pending_review">Pending Doctor Review</option>
+                  </select>
+                </div>
+                <div class="form-field">
+                  <label for="doc-recommendation">Clinical Next-Step Recommendation</label>
+                  <input id="doc-recommendation" type="text" placeholder="e.g., Schedule sputum GeneXpert / clinical follow-up">
+                </div>
+                <div class="form-field">
+                  <label for="doc-clinical-notes">Doctor Notes (Visible to User)</label>
+                  <textarea id="doc-clinical-notes" rows="4" placeholder="Enter radiological observations and guidance for the patient/user..."></textarea>
+                </div>
+                <button id="doc-submit-review-btn" type="submit" class="btn btn-primary">Save Review &amp; Notify Tracker</button>
+              </form>
+            </div>
           </article>
         </section>
 
@@ -893,6 +1013,6 @@
     <div id="modal-body" class="modal-body"></div>
   </dialog>
 
-  <script src="/static/app.js?v=appointment-demo-2" defer></script>
+  <script src="/static/app.js?v=xray-dual-portal-1" defer></script>
 </body>
 </html>

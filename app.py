@@ -6,6 +6,7 @@ from src.web_service import (
     get_sample_patients,
     get_screening_history,
     get_system_status,
+    list_xray_submissions,
     run_screening,
 )
 
@@ -14,16 +15,18 @@ st.set_page_config(page_title="PulmoFuzzy AI · Hybrid TB Screening", page_icon=
 user = require_auth_gate()
 status = get_system_status()
 history = get_screening_history(user["email"], limit=100)
+xrays = list_xray_submissions(user["email"], user.get("account_type", "user"), limit=100)
 
+portal_name = "Doctor Portal" if user.get("account_type") == "doctor" else "User Portal"
 st.title("Hybrid TB Diagnostic Research Dashboard")
-st.caption(f"Signed in as {user['full_name']} ({user['role']}) • Engine: {status['engine_label']}")
+st.caption(f"Signed in as {user['full_name']} ({portal_name} · {user['role']}) • Engine: {status['engine_label']}")
 render_safety_ribbon()
 
 k1, k2, k3, k4 = st.columns(4)
 k1.metric("Screenings Completed", len(history))
-k2.metric("TB-Labelled Pattern", sum(1 for h in history if h.get("prediction") == 1))
-k3.metric("Engine Mode", "Random Forest" if status["can_run_rf"] else "Fuzzy Demo")
-k4.metric("Dataset Rows", status["dataset_rows"] if status["dataset_exists"] else "Template Only")
+k2.metric("X-Ray Submissions", len(xrays))
+k3.metric("Pending Doctor Review", sum(1 for x in xrays if x.get("status") == "pending_review"))
+k4.metric("Engine Mode", "Random Forest" if status["can_run_rf"] else "Fuzzy Demo")
 
 st.subheader("Quick TB Screening Lab")
 presets = get_sample_patients()

@@ -14,6 +14,17 @@ SESSIONS_FILE = STATE_DIR / "sessions.json"
 SECRET_KEY_FILE = STATE_DIR / ".auth_secret"
 
 TOKEN_TTL_SECONDS = 60 * 60 * 24 * 7  # 7 days
+VALID_ACCOUNT_TYPES = {"user", "doctor"}
+
+
+def normalize_account_type(account_type: Optional[str], role: str = "") -> str:
+    clean = (account_type or "").strip().lower()
+    if clean in VALID_ACCOUNT_TYPES:
+        return clean
+    role_lower = (role or "").lower()
+    if any(tok in role_lower for tok in ("doctor", "pulmon", "clinician", "physician", "researcher", "analyst")):
+        return "doctor"
+    return "user"
 
 
 def _ensure_state_dir() -> None:
@@ -77,14 +88,36 @@ def _save_json(path: Path, payload: Any) -> None:
     tmp.replace(path)
 
 
-def _seed_default_users() -> Dict[str, Dict[str, Any]]:
-    now = int(time.time())
-    users = {
+def _default_demo_records(now: int) -> Dict[str, Dict[str, Any]]:
+    return {
+        "user@tb-lab.org": {
+            "email": "user@tb-lab.org",
+            "full_name": "Aarav Sharma",
+            "role": "Patient / User",
+            "department": "Self-Screening Portal",
+            "account_type": "user",
+            "theme": "system",
+            "password_hash": hash_password("User@2026"),
+            "created_at": now,
+            "last_login": None,
+        },
+        "doctor@tb-lab.org": {
+            "email": "doctor@tb-lab.org",
+            "full_name": "Dr. Elena Vance",
+            "role": "Pulmonologist / Doctor",
+            "department": "Pulmonary Diagnostics",
+            "account_type": "doctor",
+            "theme": "system",
+            "password_hash": hash_password("Doctor@2026"),
+            "created_at": now,
+            "last_login": None,
+        },
         "researcher@tb-lab.org": {
             "email": "researcher@tb-lab.org",
             "full_name": "Dr. Elena Vance",
             "role": "Principal Researcher",
             "department": "Pulmonary AI Lab",
+            "account_type": "doctor",
             "theme": "system",
             "password_hash": hash_password("Research@2026"),
             "created_at": now,
@@ -95,12 +128,17 @@ def _seed_default_users() -> Dict[str, Dict[str, Any]]:
             "full_name": "Arjun Mehta",
             "role": "Clinical Data Analyst",
             "department": "Epidemiology Informatics",
+            "account_type": "doctor",
             "theme": "system",
             "password_hash": hash_password("Analyst@2026"),
             "created_at": now,
             "last_login": None,
         },
     }
+
+
+def _seed_default_users() -> Dict[str, Dict[str, Any]]:
+    users = _default_demo_records(int(time.time()))
     _save_json(USERS_FILE, users)
     return users
 
@@ -109,15 +147,25 @@ def _load_users() -> Dict[str, Dict[str, Any]]:
     users = _load_json(USERS_FILE, None)
     if not isinstance(users, dict) or not users:
         return _seed_default_users()
+    defaults = _default_demo_records(int(time.time()))
+    changed = False
+    for key in ("user@tb-lab.org", "doctor@tb-lab.org"):
+        if key not in users:
+            users[key] = defaults[key]
+            changed = True
+    if changed:
+        _save_json(USERS_FILE, users)
     return users
 
 
 def sanitize_user(user: Dict[str, Any]) -> Dict[str, Any]:
+    role = user.get("role", "Patient / User")
     return {
         "email": user["email"],
-        "full_name": user.get("full_name", "Researcher"),
-        "role": user.get("role", "Researcher"),
-        "department": user.get("department", "Research Prototype Unit"),
+        "full_name": user.get("full_name", "User"),
+        "role": role,
+        "department": user.get("department", "Pulmonary Screening Portal"),
+        "account_type": normalize_account_type(user.get("account_type"), role),
         "theme": user.get("theme", "system"),
         "created_at": user.get("created_at"),
         "last_login": user.get("last_login"),
@@ -144,8 +192,9 @@ def register_user(
     email: str,
     password: str,
     full_name: str,
-    role: str = "Researcher",
-    department: str = "Clinical AI Research",
+    role: str = "",
+    department: str = "",
+    account_type: str = "user",
 ) -> Dict[str, Any]:
     clean_email = email.strip().lower()
     if "@" not in clean_email or "." not in clean_email.split("@")[-1]:
@@ -154,16 +203,24 @@ def register_user(
     if len(clean_name) < 2:
         raise ValueError("Full name must be at least 2 characters.")
 
+    clean_type = (account_type or "user").strip().lower()
+    if clean_type not in VALID_ACCOUNT_TYPES:
+        raise ValueError("Account type must be 'user' or 'doctor'.")
+
     users = _load_users()
     if clean_email in users:
         raise ValueError("An account with this email already exists.")
+
+    default_role = "Pulmonologist / Doctor" if clean_type == "doctor" else "Patient / User"
+    default_dept = "Pulmonary Diagnostics" if clean_type == "doctor" else "Self-Screening Portal"
 
     now = int(time.time())
     user = {
         "email": clean_email,
         "full_name": clean_name,
-        "role": role.strip() or "Researcher",
-        "department": department.strip() or "Clinical AI Research",
+        "role": role.strip() or default_role,
+        "department": department.strip() or default_dept,
+        "account_type": clean_type,
         "theme": "system",
         "password_hash": hash_password(password),
         "created_at": now,
@@ -175,12 +232,25 @@ def register_user(
     return {"token": token, "user": sanitize_user(user)}
 
 
-def login_user(email: str, password: str) -> Dict[str, Any]:
+def login_user(
+    email: str,
+    password: str,
+    expected_account_type: Optional[str] = None,
+) -> Dict[str, Any]:
     clean_email = email.strip().lower()
     users = _load_users()
     user = users.get(clean_email)
     if not user or not verify_password(password, user.get("password_hash", "")):
         raise ValueError("Invalid email or password.")
+
+    actual_type = normalize_account_type(user.get("account_type"), user.get("role", ""))
+    if expected_account_type:
+        expected_clean = expected_account_type.strip().lower()
+        if expected_clean in VALID_ACCOUNT_TYPES and actual_type != expected_clean:
+            portal_name = "Doctor Login" if actual_type == "doctor" else "User Login"
+            raise ValueError(f"This account is registered for the {portal_name} portal. Please switch login tab.")
+
+    user["account_type"] = actual_type
     user["last_login"] = int(time.time())
     users[clean_email] = user
     _save_json(USERS_FILE, users)
@@ -267,15 +337,17 @@ def change_user_password(email: str, current_password: str, new_password: str) -
 def list_demo_accounts() -> List[Dict[str, str]]:
     return [
         {
-            "email": "researcher@tb-lab.org",
-            "password": "Research@2026",
-            "role": "Principal Researcher",
-            "name": "Dr. Elena Vance",
+            "email": "user@tb-lab.org",
+            "password": "User@2026",
+            "role": "Patient / User Portal",
+            "name": "Aarav Sharma",
+            "account_type": "user",
         },
         {
-            "email": "analyst@tb-lab.org",
-            "password": "Analyst@2026",
-            "role": "Clinical Data Analyst",
-            "name": "Arjun Mehta",
+            "email": "doctor@tb-lab.org",
+            "password": "Doctor@2026",
+            "role": "Doctor / Clinician Portal",
+            "name": "Dr. Elena Vance",
+            "account_type": "doctor",
         },
     ]
