@@ -11,9 +11,11 @@ from config import PROJECT_ROOT
 STATE_DIR = PROJECT_ROOT / "data" / "processed"
 USERS_FILE = STATE_DIR / "users.json"
 SESSIONS_FILE = STATE_DIR / "sessions.json"
+PASSWORD_RESETS_FILE = STATE_DIR / "password_resets.json"
 SECRET_KEY_FILE = STATE_DIR / ".auth_secret"
 
 TOKEN_TTL_SECONDS = 60 * 60 * 24 * 7  # 7 days
+RESET_TTL_SECONDS = 60 * 15  # 15 minutes
 VALID_ACCOUNT_TYPES = {"user", "doctor"}
 
 
@@ -166,6 +168,7 @@ def sanitize_user(user: Dict[str, Any]) -> Dict[str, Any]:
         "role": role,
         "department": user.get("department", "Pulmonary Screening Portal"),
         "account_type": normalize_account_type(user.get("account_type"), role),
+        "auth_provider": user.get("auth_provider", "password"),
         "theme": user.get("theme", "system"),
         "created_at": user.get("created_at"),
         "last_login": user.get("last_login"),
@@ -334,19 +337,145 @@ def change_user_password(email: str, current_password: str, new_password: str) -
     _save_json(USERS_FILE, users)
 
 
+def google_login_user(
+    email: str,
+    full_name: str = "",
+    account_type: str = "user",
+) -> Dict[str, Any]:
+    """Sign in or register an account authenticated via Google."""
+    clean_email = email.strip().lower()
+    if "@" not in clean_email or "." not in clean_email.split("@")[-1]:
+        raise ValueError("Please enter a valid Google email address.")
+
+    clean_type = (account_type or "user").strip().lower()
+    if clean_type not in VALID_ACCOUNT_TYPES:
+        raise ValueError("Account type must be 'user' or 'doctor'.")
+
+    users = _load_users()
+    now = int(time.time())
+    existing = users.get(clean_email)
+    if existing:
+        actual_type = normalize_account_type(existing.get("account_type"), existing.get("role", ""))
+        if actual_type != clean_type:
+            portal_name = "Doctor Portal" if actual_type == "doctor" else "Patient Portal"
+            raise ValueError(f"This Google email is already registered under the {portal_name}. Please switch portal.")
+        existing["last_login"] = now
+        existing["auth_provider"] = "google"
+        if full_name.strip():
+            existing["full_name"] = full_name.strip()
+        users[clean_email] = existing
+        _save_json(USERS_FILE, users)
+        token = _issue_token(clean_email)
+        return {"token": token, "user": sanitize_user(existing)}
+
+    inferred_name = full_name.strip() or clean_email.split("@")[0].replace(".", " ").replace("_", " ").title()
+    if len(inferred_name) < 2:
+        inferred_name = "Google User"
+    default_role = "Pulmonologist / Doctor" if clean_type == "doctor" else "Patient / User"
+    default_dept = "Pulmonary Diagnostics" if clean_type == "doctor" else "Self-Screening Portal"
+
+    user = {
+        "email": clean_email,
+        "full_name": inferred_name,
+        "role": default_role,
+        "department": default_dept,
+        "account_type": clean_type,
+        "auth_provider": "google",
+        "theme": "system",
+        "password_hash": hash_password(secrets.token_urlsafe(24)),
+        "created_at": now,
+        "last_login": now,
+    }
+    users[clean_email] = user
+    _save_json(USERS_FILE, users)
+    token = _issue_token(clean_email)
+    return {"token": token, "user": sanitize_user(user)}
+
+
+def create_password_reset_token(email: str) -> Dict[str, Any]:
+    """Issue a short-lived password reset token for an existing account."""
+    clean_email = email.strip().lower()
+    if "@" not in clean_email or "." not in clean_email.split("@")[-1]:
+        raise ValueError("Please enter a valid email address.")
+    users = _load_users()
+    user = users.get(clean_email)
+    if not user:
+        raise ValueError("No account found with this email address.")
+
+    now = int(time.time())
+    resets = _load_json(PASSWORD_RESETS_FILE, {})
+    if not isinstance(resets, dict):
+        resets = {}
+    resets = {k: v for k, v in resets.items() if v.get("exp", 0) > now}
+
+    raw_token = secrets.token_urlsafe(24)
+    token_hash = hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
+    resets[token_hash] = {
+        "email": clean_email,
+        "exp": now + RESET_TTL_SECONDS,
+        "created_at": now,
+    }
+    _save_json(PASSWORD_RESETS_FILE, resets)
+    return {
+        "email": clean_email,
+        "token": raw_token,
+        "expires_in_minutes": RESET_TTL_SECONDS // 60,
+        "account_type": normalize_account_type(user.get("account_type"), user.get("role", "")),
+    }
+
+
+def reset_password_with_token(token: str, new_password: str) -> Dict[str, Any]:
+    """Validate a reset token, update the user's password, and consume the token."""
+    clean_token = (token or "").strip()
+    if not clean_token:
+        raise ValueError("Password reset token is required.")
+    new_hash = hash_password(new_password)
+
+    now = int(time.time())
+    resets = _load_json(PASSWORD_RESETS_FILE, {})
+    if not isinstance(resets, dict):
+        raise ValueError("Reset link is invalid or has expired.")
+
+    token_hash = hashlib.sha256(clean_token.encode("utf-8")).hexdigest()
+    entry = resets.get(token_hash)
+    if not entry or entry.get("exp", 0) <= now:
+        if token_hash in resets:
+            del resets[token_hash]
+            _save_json(PASSWORD_RESETS_FILE, resets)
+        raise ValueError("Password reset link is invalid or has expired.")
+
+    email = entry["email"]
+    users = _load_users()
+    user = users.get(email)
+    if not user:
+        raise ValueError("Associated account no longer exists.")
+
+    user["password_hash"] = new_hash
+    users[email] = user
+    _save_json(USERS_FILE, users)
+
+    del resets[token_hash]
+    _save_json(PASSWORD_RESETS_FILE, resets)
+
+    return {
+        "email": email,
+        "account_type": normalize_account_type(user.get("account_type"), user.get("role", "")),
+    }
+
+
 def list_demo_accounts() -> List[Dict[str, str]]:
     return [
         {
             "email": "user@tb-lab.org",
             "password": "User@2026",
-            "role": "Patient / User Portal",
+            "role": "Patient Self-Screening",
             "name": "Aarav Sharma",
             "account_type": "user",
         },
         {
             "email": "doctor@tb-lab.org",
             "password": "Doctor@2026",
-            "role": "Doctor / Clinician Portal",
+            "role": "Doctor Clinical Review",
             "name": "Dr. Elena Vance",
             "account_type": "doctor",
         },

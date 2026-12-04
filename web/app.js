@@ -175,18 +175,52 @@
   // ---------- Auth Views & Session ----------
   function setLoginPortal(portal) {
     state.loginPortal = portal === "doctor" ? "doctor" : "user";
+    const isDoc = state.loginPortal === "doctor";
     document.querySelectorAll("[data-login-portal]").forEach((btn) => {
       const active = btn.dataset.loginPortal === state.loginPortal;
       btn.classList.toggle("is-active", active);
       btn.setAttribute("aria-pressed", String(active));
     });
+    const titleEl = document.getElementById("auth-main-title");
+    const subEl = document.getElementById("auth-main-sub");
     const emailInput = document.getElementById("login-email");
     const submitBtn = document.getElementById("login-submit-btn");
+    const heroHeadline = document.getElementById("auth-visual-headline");
+    const storyTitle = document.getElementById("auth-story-title");
+    const storyBody = document.getElementById("auth-story-body");
+    const storyCta = document.getElementById("auth-story-cta");
+
+    if (titleEl) {
+      titleEl.innerHTML = isDoc
+        ? "Clinician Portal<br><span>PulmoFuzzy</span> Workbench"
+        : "Start Your Journey<br>with <span>PulmoFuzzy</span>";
+    }
+    if (subEl) {
+      subEl.textContent = isDoc
+        ? "Sign in with your doctor credentials or Google to review patient X-rays."
+        : "Choose your portal and sign in with email or Google to continue.";
+    }
     if (emailInput) {
-      emailInput.placeholder = state.loginPortal === "doctor" ? "doctor@tb-lab.org" : "user@tb-lab.org";
+      emailInput.placeholder = isDoc ? "doctor@tb-lab.org" : "user@tb-lab.org";
     }
     if (submitBtn) {
-      submitBtn.textContent = state.loginPortal === "doctor" ? "Sign In as Doctor" : "Sign In as User";
+      submitBtn.textContent = isDoc ? "Sign in to Doctor Portal" : "Sign in to Patient Portal";
+    }
+    if (heroHeadline) {
+      heroHeadline.innerHTML = isDoc
+        ? "Precision X-ray<br>review &amp; triage"
+        : "Guiding you to<br>clearer lung care";
+    }
+    if (storyTitle) {
+      storyTitle.textContent = isDoc ? "Clinician Triage Queue" : "Patient & Doctor Connected";
+    }
+    if (storyBody) {
+      storyBody.textContent = isDoc
+        ? '"Inspect incoming patient chest X-rays side by side with lung-zone opacity heatmaps and send tracked clinical verdicts."'
+        : '"Upload a chest X-ray in seconds, inspect transparent lung-zone opacity maps, and receive tracked clinical review notes directly from a doctor."';
+    }
+    if (storyCta) {
+      storyCta.querySelector("span").textContent = isDoc ? "Enter Doctor Demo" : "Enter Patient Demo";
     }
     document.getElementById("login-error").hidden = true;
   }
@@ -202,41 +236,71 @@
     document.getElementById("reg-role").value = isDoc ? "Pulmonologist / Doctor" : "Patient / User";
     document.getElementById("reg-dept").value = isDoc ? "Pulmonary Diagnostics" : "Self-Screening Portal";
     document.getElementById("reg-name").placeholder = isDoc ? "Dr. Maya Lin" : "Aarav Sharma";
-    document.getElementById("reg-email").placeholder = isDoc ? "doctor@tb-lab.org" : "user@tb-lab.org";
+    document.getElementById("reg-email").placeholder = isDoc ? "doctor@tb-lab.org" : "patient@domain.com";
+  }
+
+  function setGooglePortal(portal) {
+    state.googlePortal = portal === "doctor" ? "doctor" : "user";
+    document.querySelectorAll("[data-google-portal]").forEach((btn) => {
+      const active = btn.dataset.googlePortal === state.googlePortal;
+      btn.classList.toggle("is-active", active);
+      btn.setAttribute("aria-pressed", String(active));
+    });
   }
 
   function switchAuthTab(mode) {
-    const isLogin = mode === "login";
-    document.getElementById("tab-login").classList.toggle("is-active", isLogin);
-    document.getElementById("tab-login").setAttribute("aria-selected", String(isLogin));
-    document.getElementById("tab-register").classList.toggle("is-active", !isLogin);
-    document.getElementById("tab-register").setAttribute("aria-selected", String(!isLogin));
-    document.getElementById("login-form-wrap").hidden = !isLogin;
-    document.getElementById("register-form-wrap").hidden = isLogin;
-    document.getElementById("login-error").hidden = true;
-    document.getElementById("register-error").hidden = true;
+    document.getElementById("login-form-wrap").hidden = mode !== "login";
+    document.getElementById("register-form-wrap").hidden = mode !== "register";
+    document.getElementById("forgot-form-wrap").hidden = mode !== "forgot";
+    document.getElementById("reset-form-wrap").hidden = mode !== "reset";
+    ["login-error", "register-error", "forgot-error", "reset-error"].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.hidden = true;
+    });
   }
 
   async function loadDemoAccounts() {
     try {
       const data = await api("/api/auth/demo-accounts");
+      state.demoAccounts = data.accounts || [];
       const wrap = document.getElementById("demo-account-buttons");
       wrap.innerHTML = "";
-      (data.accounts || []).forEach((acc) => {
+      state.demoAccounts.forEach((acc) => {
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = "demo-btn";
-        btn.innerHTML = `<strong>${esc(acc.name)}</strong><small>${esc(acc.role)}</small>`;
+        const tag = acc.account_type === "doctor" ? "Doctor Demo" : "Patient Demo";
+        btn.innerHTML = `<strong>${esc(tag)} · ${esc(acc.name)}</strong><small>${esc(acc.email)}</small>`;
         btn.addEventListener("click", () => {
           setLoginPortal(acc.account_type || "user");
+          switchAuthTab("login");
           document.getElementById("login-email").value = acc.email;
           document.getElementById("login-password").value = acc.password;
-          showToast(`Filled ${acc.account_type === "doctor" ? "Doctor" : "User"} credentials (${acc.name})`, "info");
+          showToast(`Filled ${tag} credentials (${acc.name})`, "info");
         });
         wrap.appendChild(btn);
       });
     } catch {
       // ignore if offline
+    }
+  }
+
+  async function loginDemoPortal(portal) {
+    const targetType = portal === "doctor" ? "doctor" : "user";
+    if (!state.demoAccounts?.length) {
+      await loadDemoAccounts();
+    }
+    const acc = (state.demoAccounts || []).find((a) => a.account_type === targetType);
+    if (!acc) return;
+    try {
+      const res = await api("/api/auth/login", {
+        method: "POST",
+        json: { email: acc.email, password: acc.password, account_type: targetType },
+      });
+      showToast(`Signed in to ${targetType === "doctor" ? "Doctor" : "Patient"} Demo`, "success");
+      enterApp(res.user, res.token);
+    } catch (err) {
+      showToast(err.message, "error");
     }
   }
 
@@ -250,7 +314,7 @@
     document.getElementById("auth-view").hidden = true;
     document.getElementById("app-shell").hidden = false;
     renderUserChrome();
-    navigateTo(user.account_type === "doctor" ? "doctor-queue" : "xray");
+    navigateTo("overview");
     refreshAllWorkspaceData();
   }
 
@@ -280,6 +344,9 @@
   function renderUserChrome() {
     if (!state.user) return;
     const isDoctor = state.user.account_type === "doctor";
+    const shell = document.getElementById("app-shell");
+    shell.dataset.portal = isDoctor ? "doctor" : "patient";
+
     const initials = (state.user.full_name || "U")
       .split(/\s+/)
       .filter(Boolean)
@@ -290,14 +357,30 @@
     document.getElementById("sidebar-user-name").textContent = state.user.full_name;
     document.getElementById("sidebar-user-role").textContent = state.user.role;
 
+    document.getElementById("sidebar-brand-sub").textContent = isDoctor ? "Clinician Workbench" : "Patient Care Portal";
+    document.getElementById("nav-workspace-label").textContent = isDoctor ? "Clinical Triage" : "Patient Care";
+    document.getElementById("nav-overview-label").textContent = isDoctor ? "Triage Overview" : "My Care Home";
+    document.getElementById("nav-xray-label").textContent = isDoctor ? "Test X-Ray Upload" : "Upload Chest X-Ray";
+    document.getElementById("nav-screening-label").textContent = isDoctor ? "Clinical Screening Lab" : "Symptom Self-Check";
+    document.getElementById("nav-results-label").textContent = isDoctor ? "Prediction & XAI" : "My Results";
+    document.getElementById("nav-history-label").textContent = isDoctor ? "Screening Logs" : "My History";
+
+    const quickBtn = document.getElementById("quick-new-screening-btn");
+    if (quickBtn) {
+      quickBtn.textContent = isDoctor ? "🩺 Review Queue" : "+ Upload X-Ray";
+    }
+
     const portalPill = document.getElementById("portal-role-pill");
     if (portalPill) {
-      portalPill.textContent = isDoctor ? "Doctor Portal" : "User Portal";
+      portalPill.textContent = isDoctor ? "Doctor Workbench" : "Patient Portal";
       portalPill.classList.toggle("pill-muted", !isDoctor);
     }
 
     document.querySelectorAll(".doctor-only").forEach((el) => {
       el.hidden = !isDoctor;
+    });
+    document.querySelectorAll(".patient-only").forEach((el) => {
+      el.hidden = isDoctor;
     });
 
     document.getElementById("prof-email").value = state.user.email;
@@ -309,7 +392,8 @@
   // ---------- Navigation ----------
   function navigateTo(page) {
     if (!PAGE_META[page]) page = "overview";
-    if ((page === "doctor-queue" || page === "insights") && state.user?.account_type !== "doctor") {
+    const isDoctor = state.user?.account_type === "doctor";
+    if ((page === "doctor-queue" || page === "insights") && !isDoctor) {
       page = "overview";
     }
     state.activePage = page;
@@ -321,7 +405,13 @@
       btn.classList.toggle("is-active", btn.dataset.page === page);
     });
 
-    const [title, sub] = PAGE_META[page];
+    let [title, sub] = PAGE_META[page];
+    if (page === "overview") {
+      title = isDoctor ? "Clinician Triage Overview" : "My Care Home";
+      sub = isDoctor
+        ? "Incoming patient chest X-rays, clinical queue status, and model readiness"
+        : "Your chest X-ray uploads, doctor feedback, and symptom self-checks";
+    }
     document.getElementById("page-title").textContent = title;
     document.getElementById("page-subtitle").textContent = sub;
 
@@ -503,13 +593,54 @@
     if (pendingBadge) pendingBadge.textContent = String(pendingCount);
   }
 
-  // ---------- Overview Dashboard ----------
+  // ---------- Overview Dashboard (Patient vs Doctor Distinct Views) ----------
   function renderOverview() {
     if (!state.system) return;
     const stats = state.system.user_stats || {};
+    const isDoctor = state.user?.account_type === "doctor";
+    const pending = state.xrays.filter((x) => x.status === "pending_review").length;
+    const followUp = state.xrays.filter((x) => x.status === "follow_up").length;
+    const reviewed = state.xrays.filter((x) => x.status === "follow_up" || x.status === "cleared").length;
+
+    if (!isDoctor) {
+      document.getElementById("patient-welcome-title").textContent =
+        `Welcome, ${state.user?.full_name || "Patient"}`;
+      document.getElementById("pt-kpi-xrays").textContent = String(state.xrays.length);
+      document.getElementById("pt-kpi-xrays-sub").textContent =
+        state.xrays.length ? `${pending} awaiting doctor review` : "Upload your first chest X-ray";
+      document.getElementById("pt-kpi-reviewed").textContent = String(reviewed);
+      document.getElementById("pt-kpi-screenings").textContent = String(stats.total_screenings ?? state.history.length);
+      const latest = state.xrays[0];
+      document.getElementById("pt-kpi-latest-status").textContent = latest ? latest.status_label : "No uploads yet";
+
+      const fbWrap = document.getElementById("patient-latest-feedback");
+      if (!latest) {
+        fbWrap.innerHTML = `<div class="empty-state"><p class="muted-text">No X-rays uploaded yet. Click <strong>Upload Chest X-Ray</strong> to get started and track doctor feedback.</p></div>`;
+      } else {
+        const rev = latest.doctor_review;
+        fbWrap.innerHTML = `
+          <div class="results-meta-row">
+            <span class="pill-tag">${esc(latest.id)}</span>
+            <span class="badge ${statusBadgeClass(latest.status)}">${esc(latest.status_label)}</span>
+          </div>
+          <p style="margin:0.65rem 0 0.4rem;"><strong>${esc(latest.case_label)}</strong> — Pattern score: <strong>${esc(latest.combined_score_percent)}%</strong> (${esc(latest.class_label)})</p>
+          ${rev ? `
+            <div class="doctor-note-box">
+              <strong>Reviewed by ${esc(rev.reviewed_by_name)}:</strong>
+              ${rev.recommendation ? `<div>Recommendation: ${esc(rev.recommendation)}</div>` : ""}
+              <div>${esc(rev.clinical_notes || "Clinical review completed.")}</div>
+            </div>
+          ` : `<p class="muted-text small-text">Your X-ray has been processed and is queued for doctor review.</p>`}
+        `;
+      }
+      return;
+    }
+
+    document.getElementById("doctor-welcome-title").textContent =
+      `Clinician Triage — ${state.user?.full_name || "Doctor"}`;
     document.getElementById("kpi-total").textContent = String(stats.total_screenings ?? state.history.length);
     const tbCount = state.history.filter((h) => h.prediction === 1).length;
-    document.getElementById("kpi-flagged").textContent = String(tbCount);
+    document.getElementById("kpi-flagged").textContent = `${tbCount} TB-labelled cases`;
 
     const isRF = state.system.engine_mode === "random_forest";
     document.getElementById("kpi-engine").textContent = isRF ? "Random Forest" : "Fuzzy Demo";
@@ -517,14 +648,44 @@
       ? "Trained RF artifact + fuzzy features"
       : "Interactive fuzzy rule mode (no RF trained)";
 
-    const isDoctor = state.user?.account_type === "doctor";
-    const pending = state.xrays.filter((x) => x.status === "pending_review").length;
-    const reviewed = state.xrays.filter((x) => x.status === "follow_up" || x.status === "cleared").length;
-    document.getElementById("kpi-xray-label").textContent = isDoctor ? "Patient X-Rays" : "My X-Ray Uploads";
     document.getElementById("kpi-xray-total").textContent = String(state.xrays.length);
-    document.getElementById("kpi-xray-sub").textContent = isDoctor
-      ? `${pending} pending · ${reviewed} reviewed`
-      : `${pending} awaiting doctor review`;
+    document.getElementById("kpi-xray-sub").textContent = `${pending} pending · ${reviewed} reviewed`;
+    document.getElementById("doc-kpi-followup").textContent = String(followUp);
+
+    const docQueueWrap = document.getElementById("doctor-overview-queue");
+    const queueItems = state.xrays.slice(0, 6);
+    if (!queueItems.length) {
+      docQueueWrap.innerHTML = `<p class="muted-text">No patient X-rays uploaded yet.</p>`;
+    } else {
+      docQueueWrap.innerHTML = `
+        <table>
+          <thead>
+            <tr><th>ID</th><th>Patient</th><th>Case</th><th>Score</th><th>Status</th><th>Action</th></tr>
+          </thead>
+          <tbody>
+            ${queueItems.map((x) => `
+              <tr>
+                <td><code>${esc(x.id)}</code></td>
+                <td>${esc(x.patient_name)}</td>
+                <td>${esc(x.case_label)}</td>
+                <td><strong>${esc(x.combined_score_percent)}%</strong></td>
+                <td><span class="badge ${statusBadgeClass(x.status)}">${esc(x.status_label)}</span></td>
+                <td><button type="button" class="btn btn-primary btn-sm doc-ov-inspect" data-id="${esc(x.id)}">Inspect</button></td>
+              </tr>
+            `).join("")}
+          </tbody>
+        </table>
+      `;
+      docQueueWrap.querySelectorAll(".doc-ov-inspect").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const found = state.xrays.find((x) => x.id === btn.dataset.id);
+          if (found) {
+            state.activeDoctorCase = found;
+            navigateTo("doctor-queue");
+          }
+        });
+      });
+    }
 
     renderOverviewChart();
     renderOverviewRecentTable();
@@ -1382,12 +1543,152 @@
   function wireEvents() {
     document.getElementById("tab-login").addEventListener("click", () => switchAuthTab("login"));
     document.getElementById("tab-register").addEventListener("click", () => switchAuthTab("register"));
+    document.getElementById("open-forgot-btn").addEventListener("click", () => {
+      const curEmail = document.getElementById("login-email").value.trim();
+      if (curEmail) document.getElementById("forgot-email").value = curEmail;
+      document.getElementById("forgot-success").hidden = true;
+      switchAuthTab("forgot");
+    });
+    document.getElementById("back-to-login-from-forgot").addEventListener("click", () => switchAuthTab("login"));
+    document.getElementById("back-to-login-from-reset").addEventListener("click", () => switchAuthTab("login"));
 
     document.querySelectorAll("[data-login-portal]").forEach((btn) => {
       btn.addEventListener("click", () => setLoginPortal(btn.dataset.loginPortal));
     });
     document.querySelectorAll("[data-register-portal]").forEach((btn) => {
       btn.addEventListener("click", () => setRegisterPortal(btn.dataset.registerPortal));
+    });
+    document.querySelectorAll("[data-google-portal]").forEach((btn) => {
+      btn.addEventListener("click", () => setGooglePortal(btn.dataset.googlePortal));
+    });
+
+    document.getElementById("auth-story-cta").addEventListener("click", () => {
+      loginDemoPortal(state.loginPortal);
+    });
+
+    document.getElementById("open-terms-btn").addEventListener("click", (e) => {
+      e.preventDefault();
+      const dialog = document.getElementById("detail-modal");
+      document.getElementById("modal-title").textContent = "Terms & Research Privacy Notice";
+      document.getElementById("modal-body").innerHTML = `
+        <ul class="clean-list">
+          <li><strong>Educational &amp; Research Prototype:</strong> PulmoFuzzy AI is not a clinical diagnostic tool and cannot diagnose, rule out, or treat tuberculosis.</li>
+          <li><strong>No Personal Identifiers:</strong> Avoid entering real patient names, national IDs, or medical record numbers in case labels or notes.</li>
+          <li><strong>Doctor Review Queue:</strong> X-ray images uploaded from the Patient Portal are stored locally so an authorized Doctor account can inspect and annotate them.</li>
+        </ul>
+      `;
+      dialog.showModal();
+    });
+
+    async function startGoogleSignIn(defaultPortal) {
+      setGooglePortal(defaultPortal);
+      try {
+        const cfg = await api("/api/auth/google/config");
+        if (cfg.oauth_configured) {
+          window.location.href = `/api/auth/google/start?account_type=${encodeURIComponent(state.googlePortal)}`;
+          return;
+        }
+      } catch {
+        // fallback to consent modal
+      }
+      document.getElementById("google-error").hidden = true;
+      document.getElementById("google-modal").showModal();
+    }
+
+    document.getElementById("google-login-btn").addEventListener("click", () => startGoogleSignIn(state.loginPortal));
+    document.getElementById("google-register-btn").addEventListener("click", () => startGoogleSignIn(state.registerPortal));
+
+    document.querySelectorAll(".google-account-row").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        setGooglePortal(btn.dataset.gPortal);
+        document.getElementById("google-email-input").value = btn.dataset.gEmail;
+        document.getElementById("google-name-input").value = btn.dataset.gName;
+      });
+    });
+
+    document.getElementById("google-consent-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const errBox = document.getElementById("google-error");
+      errBox.hidden = true;
+      const btn = document.getElementById("google-allow-btn");
+      btn.disabled = true;
+      try {
+        const res = await api("/api/auth/google", {
+          method: "POST",
+          json: {
+            email: document.getElementById("google-email-input").value.trim(),
+            full_name: document.getElementById("google-name-input").value.trim(),
+            account_type: state.googlePortal || "user",
+          },
+        });
+        document.getElementById("google-modal").close();
+        showToast(`Signed in via Google as ${res.user.full_name}`, "success");
+        enterApp(res.user, res.token);
+      } catch (err) {
+        errBox.textContent = err.message;
+        errBox.hidden = false;
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    document.getElementById("forgot-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const errBox = document.getElementById("forgot-error");
+      const okBox = document.getElementById("forgot-success");
+      errBox.hidden = true;
+      okBox.hidden = true;
+      const btn = document.getElementById("forgot-submit-btn");
+      btn.disabled = true;
+      try {
+        const res = await api("/api/auth/forgot-password", {
+          method: "POST",
+          json: { email: document.getElementById("forgot-email").value.trim() },
+        });
+        okBox.innerHTML = `
+          <div><strong>${esc(res.message)}</strong></div>
+          <div class="small-text">Reset link: <code style="word-break:break-all;">${esc(res.reset_url)}</code></div>
+          <button type="button" id="use-reset-link-btn" class="btn btn-primary btn-sm">Open Reset Password Form →</button>
+        `;
+        okBox.hidden = false;
+        document.getElementById("use-reset-link-btn").addEventListener("click", () => {
+          document.getElementById("reset-token-input").value = res.reset_token;
+          switchAuthTab("reset");
+        });
+      } catch (err) {
+        errBox.textContent = err.message;
+        errBox.hidden = false;
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    document.getElementById("reset-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const errBox = document.getElementById("reset-error");
+      errBox.hidden = true;
+      const btn = document.getElementById("reset-submit-btn");
+      btn.disabled = true;
+      try {
+        const res = await api("/api/auth/reset-password", {
+          method: "POST",
+          json: {
+            token: document.getElementById("reset-token-input").value.trim(),
+            new_password: document.getElementById("reset-new-password").value,
+          },
+        });
+        setLoginPortal(res.account_type || "user");
+        document.getElementById("login-email").value = res.email;
+        document.getElementById("login-password").value = "";
+        e.target.reset();
+        switchAuthTab("login");
+        showToast("Password updated! Sign in with your new password.", "success");
+      } catch (err) {
+        errBox.textContent = err.message;
+        errBox.hidden = false;
+      } finally {
+        btn.disabled = false;
+      }
     });
 
     document.querySelectorAll(".password-toggle").forEach((btn) => {
@@ -1404,6 +1705,11 @@
       e.preventDefault();
       const errBox = document.getElementById("login-error");
       errBox.hidden = true;
+      if (!document.getElementById("login-terms-check").checked) {
+        errBox.textContent = "Please agree to the Terms & Research Notice before signing in.";
+        errBox.hidden = false;
+        return;
+      }
       const btn = document.getElementById("login-submit-btn");
       btn.disabled = true;
       try {
@@ -1471,7 +1777,9 @@
     document.querySelectorAll("[data-nav]").forEach((btn) => {
       btn.addEventListener("click", () => navigateTo(btn.dataset.nav));
     });
-    document.getElementById("quick-new-screening-btn").addEventListener("click", () => navigateTo("screening"));
+    document.getElementById("quick-new-screening-btn").addEventListener("click", () => {
+      navigateTo(state.user?.account_type === "doctor" ? "doctor-queue" : "xray");
+    });
 
     document.getElementById("patient-guide-form").addEventListener("submit", (e) => {
       e.preventDefault();
@@ -1783,9 +2091,31 @@
   // ---------- Bootstrap ----------
   async function init() {
     syncThemeUI();
+    setLoginPortal("user");
     buildScreeningControls();
     wireEvents();
     loadDemoAccounts();
+
+    const params = new URLSearchParams(window.location.search);
+    const googleToken = params.get("google_token");
+    const resetToken = params.get("reset_token");
+    const authErr = params.get("auth_error");
+
+    if (authErr) {
+      showToast(authErr, "error");
+    }
+    if (googleToken) {
+      state.token = googleToken;
+      localStorage.setItem(TOKEN_KEY, googleToken);
+      window.history.replaceState({}, document.title, "/");
+    }
+    if (resetToken) {
+      clearSessionUI();
+      document.getElementById("reset-token-input").value = resetToken;
+      switchAuthTab("reset");
+      window.history.replaceState({}, document.title, "/");
+      return;
+    }
 
     if (state.token) {
       try {

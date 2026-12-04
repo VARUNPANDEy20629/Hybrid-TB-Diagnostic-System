@@ -2,10 +2,13 @@ import streamlit as st
 
 from src.auth_service import (
     authenticate_token,
+    create_password_reset_token,
+    google_login_user,
     list_demo_accounts,
     login_user,
     logout_token,
     register_user,
+    reset_password_with_token,
     update_user_profile,
 )
 from src.web_service import get_system_status, log_audit
@@ -171,12 +174,14 @@ def require_auth_gate() -> dict:
     st.caption("Fuzzy Symptom Representation • Random Forest • Explainable AI")
     render_safety_ribbon()
 
-    tab_login, tab_register = st.tabs(["Sign In (User / Doctor)", "Create Account"])
+    tab_login, tab_google, tab_register, tab_reset = st.tabs(
+        ["Sign In (Patient / Doctor)", "Continue with Google", "Create Account", "Forgot / Reset Password"]
+    )
     with tab_login:
         login_portal = st.radio(
             "Select Login Portal",
             options=["user", "doctor"],
-            format_func=lambda p: "User Login (Upload X-Ray & Track)" if p == "user" else "Doctor Login (Inspect Patient X-Rays)",
+            format_func=lambda p: "Patient Login (Upload X-Ray & Track)" if p == "user" else "Doctor Login (Inspect Patient X-Rays)",
             horizontal=True,
             key="st_login_portal_radio",
         )
@@ -186,7 +191,7 @@ def require_auth_gate() -> dict:
                 placeholder="doctor@tb-lab.org" if login_portal == "doctor" else "user@tb-lab.org",
             )
             password = st.text_input("Password", type="password")
-            btn_label = "Sign In as Doctor" if login_portal == "doctor" else "Sign In as User"
+            btn_label = "Sign In to Doctor Portal" if login_portal == "doctor" else "Sign In to Patient Portal"
             submitted = st.form_submit_button(btn_label, type="primary", use_container_width=True)
         if submitted:
             try:
@@ -204,7 +209,7 @@ def require_auth_gate() -> dict:
         cols = st.columns(2)
         for idx, acc in enumerate(list_demo_accounts()):
             with cols[idx % 2]:
-                label = f"{'Doctor' if acc.get('account_type') == 'doctor' else 'User'} Demo: {acc['name']}"
+                label = f"{'Doctor' if acc.get('account_type') == 'doctor' else 'Patient'} Demo: {acc['name']}"
                 if st.button(label, key=f"demo_st_{idx}", use_container_width=True):
                     res = login_user(acc["email"], acc["password"], expected_account_type=acc.get("account_type"))
                     st.session_state["auth_token"] = res["token"]
@@ -212,11 +217,33 @@ def require_auth_gate() -> dict:
                     log_audit(res["user"]["email"], "Demo Sign In (Streamlit)", "Authenticated", category="auth")
                     st.rerun()
 
+    with tab_google:
+        g_portal = st.radio(
+            "Google Portal Access",
+            options=["user", "doctor"],
+            format_func=lambda p: "Patient Portal" if p == "user" else "Doctor Portal",
+            horizontal=True,
+            key="st_google_portal_radio",
+        )
+        with st.form("st_google_form"):
+            g_email = st.text_input("Google Email", placeholder="yourname@gmail.com")
+            g_name = st.text_input("Display Name (Optional)", placeholder="Aarav Sharma")
+            g_submit = st.form_submit_button("Allow & Continue with Google", type="primary", use_container_width=True)
+        if g_submit:
+            try:
+                res = google_login_user(g_email, full_name=g_name, account_type=g_portal)
+                st.session_state["auth_token"] = res["token"]
+                st.session_state["current_user"] = res["user"]
+                log_audit(res["user"]["email"], f"Google Sign In ({g_portal.title()} Streamlit)", "Authenticated", category="auth")
+                st.rerun()
+            except ValueError as exc:
+                st.error(str(exc))
+
     with tab_register:
         reg_portal = st.radio(
             "Account Type",
             options=["user", "doctor"],
-            format_func=lambda p: "User / Patient Account" if p == "user" else "Doctor / Clinician Account",
+            format_func=lambda p: "Patient Account" if p == "user" else "Doctor / Clinician Account",
             horizontal=True,
             key="st_reg_portal_radio",
         )
@@ -237,6 +264,30 @@ def require_auth_gate() -> dict:
                 st.session_state["current_user"] = res["user"]
                 log_audit(res["user"]["email"], f"Register ({reg_portal.title()} Streamlit)", "Account created", category="auth")
                 st.rerun()
+            except ValueError as exc:
+                st.error(str(exc))
+
+    with tab_reset:
+        with st.form("st_forgot_form"):
+            f_email = st.text_input("Account Email for Reset Link", placeholder="user@tb-lab.org")
+            f_btn = st.form_submit_button("Generate Reset Token")
+        if f_btn:
+            try:
+                info = create_password_reset_token(f_email)
+                st.session_state["st_reset_token"] = info["token"]
+                st.success(f"Reset token generated (valid {info['expires_in_minutes']} min): `{info['token']}`")
+            except ValueError as exc:
+                st.error(str(exc))
+
+        with st.form("st_reset_pw_form"):
+            r_tok = st.text_input("Reset Token", value=st.session_state.get("st_reset_token", ""))
+            r_new = st.text_input("New Password (min 6 chars)", type="password")
+            r_btn = st.form_submit_button("Reset Password", type="primary")
+        if r_btn:
+            try:
+                out = reset_password_with_token(r_tok, r_new)
+                st.session_state["st_reset_token"] = ""
+                st.success(f"Password updated for {out['email']}. Sign in on the first tab.")
             except ValueError as exc:
                 st.error(str(exc))
 

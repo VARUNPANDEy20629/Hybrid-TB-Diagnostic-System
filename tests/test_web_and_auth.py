@@ -174,3 +174,50 @@ def test_symptom_screening_and_logout(isolated_state):
     with pytest.raises(HTTPException) as exc_after:
         server.require_user(auth_header)
     assert exc_after.value.status_code == 401
+
+
+def test_google_login_and_password_reset_flow(isolated_state):
+    client = TestClient(server.app)
+
+    # Google Sign-In creates a new Patient account
+    g_patient = client.post(
+        "/api/auth/google",
+        json={"email": "patient.google@gmail.com", "full_name": "Google Patient", "account_type": "user"},
+    )
+    assert g_patient.status_code == 200
+    assert g_patient.json()["user"]["account_type"] == "user"
+    assert g_patient.json()["user"]["auth_provider"] == "google"
+
+    # Cross-portal Google sign-in attempt is blocked
+    g_mismatch = client.post(
+        "/api/auth/google",
+        json={"email": "patient.google@gmail.com", "account_type": "doctor"},
+    )
+    assert g_mismatch.status_code == 400
+
+    # Password Reset link generation -> reset -> login with new password
+    forgot = client.post("/api/auth/forgot-password", json={"email": "patient.google@gmail.com"})
+    assert forgot.status_code == 200
+    reset_token = forgot.json()["reset_token"]
+    assert "reset_token=" in forgot.json()["reset_url"]
+
+    reset = client.post(
+        "/api/auth/reset-password",
+        json={"token": reset_token, "new_password": "NewSecurePassword9"},
+    )
+    assert reset.status_code == 200
+    assert reset.json()["reset"] is True
+
+    # Token cannot be reused
+    reused = client.post(
+        "/api/auth/reset-password",
+        json={"token": reset_token, "new_password": "AnotherPassword9"},
+    )
+    assert reused.status_code == 400
+
+    # New password works for login
+    login_ok = client.post(
+        "/api/auth/login",
+        json={"email": "patient.google@gmail.com", "password": "NewSecurePassword9", "account_type": "user"},
+    )
+    assert login_ok.status_code == 200
