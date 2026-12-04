@@ -23,8 +23,6 @@
   <a href="#-medical-safety-notice">Safety Notice</a>
 </p>
 
-<img src="web/assets/login-hero.jpg" alt="PulmoFuzzy AI Patient and Doctor Care Visual" width="760" />
-
 </div>
 
 ---
