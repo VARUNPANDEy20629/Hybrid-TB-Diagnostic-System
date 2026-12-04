@@ -39,6 +39,7 @@
     latestXray: null,
     activeDoctorCase: null,
     localPreviewUrl: null,
+    pulmoView: "map",
     loginPortal: "user",
     registerPortal: "user",
     activePage: "overview",
@@ -250,7 +251,7 @@
     document.getElementById("auth-view").hidden = true;
     document.getElementById("app-shell").hidden = false;
     renderUserChrome();
-    navigateTo(user.account_type === "doctor" ? "doctor-queue" : "xray");
+    navigateTo("overview");
     refreshAllWorkspaceData();
   }
 
@@ -322,8 +323,15 @@
     });
 
     const [title, sub] = PAGE_META[page];
-    document.getElementById("page-title").textContent = title;
-    document.getElementById("page-subtitle").textContent = sub;
+    if (page === "overview" && state.user?.full_name) {
+      const hr = new Date().getHours();
+      const greet = hr < 12 ? "Good morning" : hr < 17 ? "Good afternoon" : "Good evening";
+      document.getElementById("page-title").textContent = `${greet}, ${state.user.full_name} 👋`;
+      document.getElementById("page-subtitle").textContent = "Here's what's happening with your pulmonary workspace today.";
+    } else {
+      document.getElementById("page-title").textContent = title;
+      document.getElementById("page-subtitle").textContent = sub;
+    }
 
     closeMobileDrawer();
 
@@ -503,7 +511,73 @@
     if (pendingBadge) pendingBadge.textContent = String(pendingCount);
   }
 
-  // ---------- Overview Dashboard ----------
+  // ---------- Overview Dashboard (Lumina Glass + Pulmo Telemetry) ----------
+  function buildSmoothSplinePath(pts) {
+    if (!pts.length) return "";
+    if (pts.length === 1) return `M ${pts[0].x.toFixed(1)} ${pts[0].y.toFixed(1)}`;
+    let d = `M ${pts[0].x.toFixed(1)} ${pts[0].y.toFixed(1)}`;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const p0 = pts[i === 0 ? 0 : i - 1];
+      const p1 = pts[i];
+      const p2 = pts[i + 1];
+      const p3 = pts[i + 2 < pts.length ? i + 2 : pts.length - 1];
+      const cp1x = p1.x + (p2.x - p0.x) / 6;
+      const cp1y = p1.y + (p2.y - p0.y) / 6;
+      const cp2x = p2.x - (p3.x - p1.x) / 6;
+      const cp2y = p2.y - (p3.y - p1.y) / 6;
+      d += ` C ${cp1x.toFixed(1)} ${cp1y.toFixed(1)}, ${cp2x.toFixed(1)} ${cp2y.toFixed(1)}, ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`;
+    }
+    return d;
+  }
+
+  function renderGlowLungSVG(accentMode = "normal") {
+    const isWarn = accentMode === "elevated";
+    const glowStroke = isWarn ? "#f59e0b" : "#38bdf8";
+    return `
+      <svg viewBox="0 0 260 220" width="245" height="205" role="img" aria-label="Glowing pulmonary telemetry map">
+        <defs>
+          <radialGradient id="lungGlowBg" cx="50%" cy="50%" r="52%">
+            <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.28"/>
+            <stop offset="65%" stop-color="#0ea5e9" stop-opacity="0.08"/>
+            <stop offset="100%" stop-color="#0ea5e9" stop-opacity="0"/>
+          </radialGradient>
+          <linearGradient id="lungBodyFill" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stop-color="#7dd3fc" stop-opacity="0.48"/>
+            <stop offset="55%" stop-color="#0284c7" stop-opacity="0.26"/>
+            <stop offset="100%" stop-color="#1e3a8a" stop-opacity="0.34"/>
+          </linearGradient>
+          <linearGradient id="lungApexWarn" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stop-color="${glowStroke}" stop-opacity="0.55"/>
+            <stop offset="100%" stop-color="#0284c7" stop-opacity="0.16"/>
+          </linearGradient>
+          <filter id="pulmoGlow" x="-25%" y="-25%" width="150%" height="150%">
+            <feGaussianBlur stdDeviation="4" result="blur"/>
+            <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+          </filter>
+        </defs>
+        <circle cx="130" cy="112" r="95" fill="url(#lungGlowBg)"/>
+        <!-- Trachea & Bronchi -->
+        <path d="M130 16v46m0 0l-28 24m28-24l28 24" stroke="#bae6fd" stroke-width="4.5" stroke-linecap="round" fill="none" opacity="0.85"/>
+        <path d="M126 24h8M126 32h8M126 40h8M126 48h8" stroke="#e0f2fe" stroke-width="1.4" stroke-linecap="round" opacity="0.65"/>
+        <!-- Right Lung (viewer left) -->
+        <path d="M114 58c-22 2-46 28-56 64-9 32-8 66 10 74 14 6 35-2 46-14 6-7 8-22 8-45V76c0-11-3-18-8-18Z"
+          fill="url(#lungBodyFill)" stroke="#7dd3fc" stroke-width="2" filter="url(#pulmoGlow)"/>
+        <!-- Apical highlight zone -->
+        <path d="M111 61c-16 3-34 20-43 44l46 6V76c0-9-1-14-3-15Z" fill="url(#lungApexWarn)" opacity="0.78"/>
+        <!-- Left Lung (viewer right) -->
+        <path d="M146 58c22 2 46 28 56 64 9 32 8 66-10 74-14 6-35-2-46-14-6-7-8-22-8-45V76c0-11 3-18 8-18Z"
+          fill="url(#lungBodyFill)" stroke="#7dd3fc" stroke-width="2" filter="url(#pulmoGlow)"/>
+        <!-- Bronchial tree branches -->
+        <g stroke="#bae6fd" stroke-width="1.5" stroke-linecap="round" fill="none" opacity="0.72">
+          <path d="M102 86c-12 8-22 22-26 38m22-24c-6 14-8 32-6 52m10-34c8 12 10 26 8 42"/>
+          <path d="M158 86c12 8 22 22 26 38m-22-24c6 14 8 32 6 52m-10-34c-8 12-10 26-8 42"/>
+        </g>
+        <!-- Subtle scan reticle -->
+        <line x1="50" y1="112" x2="210" y2="112" stroke="#38bdf8" stroke-width="0.8" stroke-dasharray="4 4" opacity="0.45"/>
+      </svg>
+    `;
+  }
+
   function renderOverview() {
     if (!state.system) return;
     const stats = state.system.user_stats || {};
@@ -526,8 +600,188 @@
       ? `${pending} pending · ${reviewed} reviewed`
       : `${pending} awaiting doctor review`;
 
+    renderPulmoStage();
+    renderLobeCapsuleChart();
     renderOverviewChart();
+    renderOverviewProgressRing();
+    renderOverviewRiskAndParams();
+    renderSystemStatusStrip();
     renderOverviewRecentTable();
+  }
+
+  function renderPulmoStage() {
+    const wrap = document.getElementById("overview-pulmo-stage");
+    if (!wrap) return;
+    const x = state.latestXray;
+    const s = state.currentResult;
+    const m = x?.image_metrics || {};
+    const score = Number(x?.combined_score_percent ?? s?.score_percent ?? 0);
+    const isElevated = score >= 50 || Number(m.upper_zone_opacity || 0) >= 0.55;
+
+    const views = [
+      { id: "map", label: "Lung Map" },
+      { id: "original", label: "Original" },
+      { id: "processed", label: "Heatmap" },
+      { id: "zones", label: "Zones" },
+    ];
+
+    let centerVisual = renderGlowLungSVG(isElevated ? "elevated" : "normal");
+    let caption = x
+      ? `${x.case_label} · ${x.id} (${x.combined_score_percent}% pattern index)`
+      : "No X-ray uploaded yet — showing interactive pulmonary telemetry baseline";
+
+    if (x && (state.pulmoView === "original" || state.pulmoView === "processed")) {
+      const variant = state.pulmoView === "original" ? "original" : "processed";
+      centerVisual = `<img src="${xrayImageUrl(x.id, variant)}" alt="${variant} chest X-ray for ${esc(x.case_label)}">`;
+      caption = `${variant === "original" ? "Original Chest Radiograph" : "Processed Lung ROI & Opacity Heatmap"} · ${esc(x.id)}`;
+    } else if (state.pulmoView === "zones") {
+      centerVisual = renderGlowLungSVG("elevated");
+      caption = x
+        ? `Apical Ratio ${Number(m.apical_ratio || 1).toFixed(2)} · Upper Asymmetry ${Number(m.upper_asymmetry || 0).toFixed(3)}`
+        : "Bilateral Upper / Lower ROI Zone Telemetry Preview";
+    }
+
+    const upperOp = x ? `${Math.round(Number(m.upper_zone_opacity || 0) * 100)}%` : "Baseline";
+    const asym = x ? Number(m.bilateral_asymmetry || 0).toFixed(3) : "0.000";
+    const statusText = x ? x.status_label : s ? s.band : "Ready";
+    const pillActionLabel = x ? (x.status === "pending_review" ? "Needs Review" : "Inspect Scan") : "Upload X-Ray";
+    const targetNav = state.user?.account_type === "doctor" && x ? "doctor-queue" : "xray";
+
+    wrap.innerHTML = `
+      <div class="panel-header" style="margin-bottom:0.65rem;">
+        <div>
+          <h2>Pulmonary Diagnostic Telemetry</h2>
+          <p class="panel-desc">${x ? `Latest X-ray submission: ${esc(x.case_label)}` : "Bilateral lung-zone & symptom pattern overview"}</p>
+        </div>
+        <span class="pill-tag ${isElevated ? "" : "pill-muted"}">${x ? esc(x.id) : "Live Stage"}</span>
+      </div>
+      <div class="pulmo-stage-grid">
+        <div class="pulmo-view-strip" role="tablist" aria-label="Pulmonary view selector">
+          ${views.map((v) => `
+            <button type="button" class="pulmo-view-thumb ${state.pulmoView === v.id ? "is-active" : ""}" data-pulmo-view="${v.id}">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+                <path d="M12 4v8m0 0l-3.5 3m3.5-3l3.5 3M8.5 8.5C6.5 9.5 5.5 11.8 5.5 14c0 2.5 1.3 4.2 3 4.2 1.3 0 2.5-1 3.5-2.4m3.5-7.3c2 1 3 3.3 3 5.5 0 2.5-1.3 4.2-3 4.2-1.3 0-2.5-1-3.5-2.4"/>
+              </svg>
+              <span>${v.label}</span>
+            </button>
+          `).join("")}
+        </div>
+        <div class="pulmo-visual-center">
+          ${centerVisual}
+          <div class="pulmo-stage-caption">${esc(caption)}</div>
+        </div>
+        <div class="pulmo-telemetry-col">
+          <div class="pulmo-telemetry-row">
+            <span class="tele-dot ${isElevated ? "tele-dot-amber" : "tele-dot-blue"}"></span>
+            <span class="tele-label">Upper Opacity:</span>
+            <span class="tele-val ${isElevated ? "is-amber" : "is-blue"}">${esc(upperOp)}</span>
+          </div>
+          <div class="pulmo-telemetry-row">
+            <span class="tele-icon" aria-hidden="true">≈</span>
+            <span class="tele-label">Asymmetry:</span>
+            <span class="tele-val ${Number(m.bilateral_asymmetry || 0) > 0.45 ? "is-amber" : ""}">${esc(asym)}</span>
+          </div>
+          <div class="pulmo-telemetry-row">
+            <span class="tele-icon" aria-hidden="true">∿</span>
+            <span class="tele-label">Pattern Index:</span>
+            <span class="tele-val">${score ? `${score}%` : "—"}</span>
+          </div>
+          <div class="pulmo-telemetry-row">
+            <span class="tele-icon" aria-hidden="true">◎</span>
+            <span class="tele-label">Apical Ratio:</span>
+            <span class="tele-val">${x ? Number(m.apical_ratio || 0).toFixed(2) : "—"}</span>
+          </div>
+          <div class="pulmo-telemetry-row">
+            <span class="tele-icon" aria-hidden="true">△</span>
+            <span class="tele-label">Status:</span>
+            <span class="tele-val ${isElevated ? "is-amber" : "is-ok"}">${esc(statusText)}</span>
+          </div>
+          <button type="button" class="pulmo-review-pill" id="pulmo-stage-action-btn">${esc(pillActionLabel)}</button>
+        </div>
+      </div>
+    `;
+
+    wrap.querySelectorAll("[data-pulmo-view]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.pulmoView = btn.dataset.pulmoView;
+        renderPulmoStage();
+      });
+    });
+    const actBtn = document.getElementById("pulmo-stage-action-btn");
+    if (actBtn) {
+      actBtn.addEventListener("click", () => navigateTo(targetNav));
+    }
+  }
+
+  function renderLobeCapsuleChart() {
+    const wrap = document.getElementById("overview-lobe-chart");
+    if (!wrap) return;
+    const x = state.latestXray;
+    const s = state.currentResult;
+    const m = x?.image_metrics;
+
+    let bars;
+    let subtitle;
+    if (m) {
+      subtitle = "Lung-zone opacity & heterogeneity profile";
+      const clamp = (v) => Math.max(12, Math.min(98, Math.round(v)));
+      bars = [
+        { label: "RUL", pct: clamp((m.upper_zone_opacity || 0.4) * 100) },
+        { label: "RML", pct: clamp((m.upper_asymmetry || 0.35) * 100) },
+        { label: "RLL", pct: clamp((m.lower_zone_opacity || 0.42) * 100) },
+        { label: "LUL", pct: clamp((m.upper_heterogeneity || 0.25) * 180) },
+        { label: "LLL", pct: clamp((m.lung_dense_fraction || 0.2) * 160) },
+      ];
+    } else if (s?.inputs) {
+      subtitle = "Latest screening symptom intensity (0–3 scaled)";
+      const inp = s.inputs;
+      const toPct = (v) => Math.max(10, Math.round((Number(v || 0) / 3) * 100));
+      bars = [
+        { label: "Cough", pct: toPct(inp.cough_severity) },
+        { label: "Fever", pct: toPct(inp.fever) },
+        { label: "Sweats", pct: toPct(inp.night_sweats) },
+        { label: "Weight", pct: toPct(inp.weight_loss) },
+        { label: "Sputum", pct: toPct(inp.blood_in_sputum) },
+      ];
+    } else {
+      subtitle = "Upload an X-ray or run a screening to populate";
+      bars = [
+        { label: "RUL", pct: 48 },
+        { label: "RML", pct: 62 },
+        { label: "RLL", pct: 44 },
+        { label: "LUL", pct: 66 },
+        { label: "LLL", pct: 52 },
+      ];
+    }
+
+    wrap.innerHTML = `
+      <div class="panel-header" style="margin-bottom:0.5rem;">
+        <div>
+          <h2>Regional Lung &amp; Zone Profile</h2>
+          <p class="panel-desc">${esc(subtitle)}</p>
+        </div>
+      </div>
+      <div class="lobe-chart-wrap" role="img" aria-label="Regional lung zone vertical capsule chart">
+        <div class="lobe-y-axis">
+          <span>100%</span>
+          <span>75%</span>
+          <span>50%</span>
+          <span>25%</span>
+          <span>0%</span>
+        </div>
+        ${bars.map((b) => {
+          const isAmber = b.pct >= 60;
+          return `
+            <div class="lobe-col" title="${esc(b.label)}: ${b.pct}%">
+              <div class="lobe-bar-track ${isAmber ? "is-warn-track" : ""}">
+                <div class="lobe-bar-fill ${isAmber ? "is-amber" : "is-blue"}" style="height:${b.pct}%"></div>
+              </div>
+              <span class="lobe-label">${esc(b.label)}</span>
+            </div>
+          `;
+        }).join("")}
+      </div>
+    `;
   }
 
   function renderOverviewChart() {
@@ -539,10 +793,10 @@
     }
 
     const w = 640;
-    const h = 210;
-    const padL = 42;
-    const padR = 20;
-    const padT = 20;
+    const h = 218;
+    const padL = 44;
+    const padR = 26;
+    const padT = 26;
     const padB = 34;
     const plotW = w - padL - padR;
     const plotH = h - padT - padB;
@@ -553,35 +807,320 @@
       return { x, y, item };
     });
 
-    const polyline = points.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
+    const linePath = buildSmoothSplinePath(points);
+    const first = points[0];
+    const last = points[points.length - 1];
+    const areaPath = `${linePath} L ${last.x.toFixed(1)} ${(padT + plotH).toFixed(1)} L ${first.x.toFixed(1)} ${(padT + plotH).toFixed(1)} Z`;
     const thresholdY = (padT + plotH - 0.5 * plotH).toFixed(1);
 
-    const dots = points
-      .map((p) => {
-        const color = p.item.prediction === 1 ? "#f59e0b" : "#10b981";
-        return `
-          <g>
-            <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="5.5" fill="${color}" stroke="var(--bg-surface)" stroke-width="2">
-              <title>${esc(p.item.case_label)}: ${p.item.score_percent}% (${esc(p.item.class_label)})</title>
-            </circle>
-            <text x="${p.x.toFixed(1)}" y="${h - 10}" text-anchor="middle" font-size="10" fill="var(--text-muted)">${esc(p.item.id.slice(-4))}</text>
-          </g>
-        `;
-      })
-      .join("");
+    const gridLines = [0, 25, 50, 75, 100].map((pct) => {
+      const gy = (padT + plotH - (pct / 100) * plotH).toFixed(1);
+      return `
+        <line x1="${padL}" y1="${gy}" x2="${w - padR}" y2="${gy}" stroke="var(--border-subtle)" stroke-dasharray="${pct === 50 ? "5,5" : "2,4"}" opacity="${pct === 50 ? "0.7" : "0.45"}" />
+        <text x="6" y="${Number(gy) + 3}" font-size="10" fill="${pct === 50 ? "var(--warn)" : "var(--text-muted)"}">${pct}%</text>
+      `;
+    }).join("");
+
+    const dots = points.map((p, idx) => {
+      const isLast = idx === points.length - 1;
+      const color = p.item.prediction === 1 ? "#f59e0b" : "#38bdf8";
+      return `
+        <g>
+          <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${isLast ? 6 : 4}" fill="${isLast ? "#ffffff" : color}" stroke="${color}" stroke-width="2.5">
+            <title>${esc(p.item.case_label)}: ${p.item.score_percent}% (${esc(p.item.class_label)})</title>
+          </circle>
+          <text x="${p.x.toFixed(1)}" y="${h - 10}" text-anchor="middle" font-size="10" fill="var(--text-muted)">${esc(p.item.id.slice(-4))}</text>
+        </g>
+      `;
+    }).join("");
+
+    // Floating glass callout badge on latest point (Image 1 style)
+    const tipX = Math.min(w - 132, Math.max(padL + 8, last.x - 56));
+    const tipY = Math.max(4, last.y - 44);
+    const tooltipSvg = `
+      <g transform="translate(${tipX.toFixed(1)}, ${tipY.toFixed(1)})">
+        <rect width="114" height="34" rx="10" fill="rgba(15, 23, 42, 0.72)" stroke="rgba(255,255,255,0.28)" stroke-width="1"/>
+        <text x="57" y="13" text-anchor="middle" font-size="9" fill="rgba(255,255,255,0.75)">${esc(last.item.id)}</text>
+        <text x="57" y="27" text-anchor="middle" font-size="12" font-weight="700" fill="#ffffff">${esc(last.item.score_percent)}% Score</text>
+      </g>
+    `;
 
     wrap.innerHTML = `
       <svg viewBox="0 0 ${w} ${h}" width="100%" role="img" aria-label="Screening score trajectory chart">
-        <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${padT + plotH}" stroke="var(--border-subtle)" />
-        <line x1="${padL}" y1="${padT + plotH}" x2="${w - padR}" y2="${padT + plotH}" stroke="var(--border-subtle)" />
-        <line x1="${padL}" y1="${thresholdY}" x2="${w - padR}" y2="${thresholdY}" stroke="var(--warn)" stroke-dasharray="5,5" opacity="0.7" />
-        <text x="6" y="${padT + 4}" font-size="10" fill="var(--text-muted)">100%</text>
-        <text x="6" y="${Number(thresholdY) + 3}" font-size="10" fill="var(--warn)">50%</text>
-        <text x="12" y="${padT + plotH + 3}" font-size="10" fill="var(--text-muted)">0%</text>
-        ${items.length > 1 ? `<polyline fill="none" stroke="var(--brand)" stroke-width="2.5" points="${polyline}" />` : ""}
+        <defs>
+          <linearGradient id="trajAreaGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.42"/>
+            <stop offset="100%" stop-color="#6366f1" stop-opacity="0.02"/>
+          </linearGradient>
+          <linearGradient id="trajStrokeGrad" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stop-color="#c084fc"/>
+            <stop offset="50%" stop-color="#60a5fa"/>
+            <stop offset="100%" stop-color="#ffffff"/>
+          </linearGradient>
+          <filter id="trajGlow" x="-10%" y="-20%" width="120%" height="140%">
+            <feGaussianBlur stdDeviation="2.5" result="b"/>
+            <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+          </filter>
+        </defs>
+        ${gridLines}
+        ${items.length > 1 ? `<path d="${areaPath}" fill="url(#trajAreaGrad)" />` : ""}
+        ${items.length > 1 ? `<path d="${linePath}" fill="none" stroke="url(#trajStrokeGrad)" stroke-width="3" stroke-linecap="round" filter="url(#trajGlow)" />` : ""}
         ${dots}
+        ${tooltipSvg}
       </svg>
     `;
+  }
+
+  function renderOverviewProgressRing() {
+    const wrap = document.getElementById("overview-progress-ring");
+    if (!wrap) return;
+    const total = state.history.length;
+    const tbCount = state.history.filter((h) => h.prediction === 1).length;
+    const nonTbCount = total - tbCount;
+    const latestPct = state.currentResult?.score_percent ?? state.latestXray?.combined_score_percent ?? 68;
+    const normPct = Math.max(0, Math.min(100, Math.round(latestPct)));
+    const r = 54;
+    const circ = 2 * Math.PI * r;
+    const dashOffset = circ * (1 - normPct / 100);
+
+    const nonTbShare = total ? Math.round((nonTbCount / total) * 100) : 72;
+    const tbShare = total ? Math.round((tbCount / total) * 100) : 28;
+    const xrayCount = state.xrays.length;
+    const reviewedCount = state.xrays.filter((x) => x.status === "cleared" || x.status === "follow_up").length;
+    const reviewShare = xrayCount ? Math.round((reviewedCount / xrayCount) * 100) : 0;
+
+    wrap.innerHTML = `
+      <div class="donut-legend-grid">
+        <div class="gauge-wrap">
+          <svg viewBox="0 0 140 140" width="142" height="142" role="img" aria-label="Pattern index ${normPct}%">
+            <defs>
+              <linearGradient id="ringGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#c084fc"/>
+                <stop offset="50%" stop-color="#38bdf8"/>
+                <stop offset="100%" stop-color="#0a84ff"/>
+              </linearGradient>
+            </defs>
+            <circle cx="70" cy="70" r="${r}" fill="none" stroke="rgba(148,163,184,0.18)" stroke-width="14"/>
+            <circle cx="70" cy="70" r="${r}" fill="none" stroke="url(#ringGrad)" stroke-width="14"
+              stroke-linecap="round" stroke-dasharray="${circ.toFixed(1)}" stroke-dashoffset="${dashOffset.toFixed(1)}"
+              transform="rotate(-90 70 70)"/>
+            <text x="70" y="67" text-anchor="middle" font-size="24" font-weight="800" fill="var(--text-primary)">${normPct}%</text>
+            <text x="70" y="85" text-anchor="middle" font-size="10" fill="var(--text-muted)">${state.currentResult || state.latestXray ? "Active Index" : "Baseline Norm"}</text>
+          </svg>
+        </div>
+        <div class="donut-legend-list">
+          <div class="donut-legend-row">
+            <span class="donut-legend-left"><span class="legend-dot" style="background:#34d399;"></span>Non-TB Pattern</span>
+            <strong>${nonTbShare}%</strong>
+          </div>
+          <div class="donut-legend-row">
+            <span class="donut-legend-left"><span class="legend-dot" style="background:#f59e0b;"></span>TB Pattern</span>
+            <strong>${tbShare}%</strong>
+          </div>
+          <div class="donut-legend-row">
+            <span class="donut-legend-left"><span class="legend-dot" style="background:#38bdf8;"></span>X-Ray Reviewed</span>
+            <strong>${reviewShare}%</strong>
+          </div>
+          <div class="donut-legend-row">
+            <span class="donut-legend-left"><span class="legend-dot" style="background:#c084fc;"></span>Fuzzy Features</span>
+            <strong>25 Active</strong>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  function buildSparkSVG(values, strokeColor, gradId) {
+    const w = 136;
+    const h = 54;
+    const pts = values.map((v, i) => ({
+      x: 6 + (i / Math.max(1, values.length - 1)) * (w - 14),
+      y: h - 8 - (Math.max(0, Math.min(100, v)) / 100) * (h - 16),
+    }));
+    const path = buildSmoothSplinePath(pts);
+    const last = pts[pts.length - 1];
+    const area = `${path} L ${last.x.toFixed(1)} ${h} L ${pts[0].x.toFixed(1)} ${h} Z`;
+    return `
+      <svg viewBox="0 0 ${w} ${h}" width="100%" height="54" aria-hidden="true">
+        <defs>
+          <linearGradient id="${gradId}" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="${strokeColor}" stop-opacity="0.38"/>
+            <stop offset="100%" stop-color="${strokeColor}" stop-opacity="0"/>
+          </linearGradient>
+        </defs>
+        <path d="${area}" fill="url(#${gradId})"/>
+        <path d="${path}" fill="none" stroke="${strokeColor}" stroke-width="2.2" stroke-linecap="round"/>
+        <circle cx="${last.x.toFixed(1)}" cy="${last.y.toFixed(1)}" r="3.5" fill="#ffffff" stroke="${strokeColor}" stroke-width="2"/>
+      </svg>
+    `;
+  }
+
+  function renderOverviewRiskAndParams() {
+    const riskWrap = document.getElementById("overview-risk-cards");
+    const paramWrap = document.getElementById("overview-param-bars");
+    const modWrap = document.getElementById("overview-modules-row");
+    if (!riskWrap || !paramWrap || !modWrap) return;
+
+    const scores = state.history.slice(0, 6).reverse().map((h) => h.score_percent);
+    const spark1 = scores.length >= 2 ? scores : [14, 24, 19, 32, 30, Math.round(state.latestXray?.combined_score_percent ?? 22)];
+    const spark2 = spark1.map((v) => Math.max(6, Math.min(94, 100 - v)));
+
+    const tbPct = Math.round(state.currentResult?.score_percent ?? state.latestXray?.combined_score_percent ?? 22);
+    const asymPct = Math.round((state.latestXray?.image_metrics?.bilateral_asymmetry ?? 0.08) * 100);
+    const tbElev = tbPct >= 50;
+    const asymElev = asymPct >= 45;
+
+    riskWrap.innerHTML = `
+      <article class="sparkline-card">
+        <div class="spark-head">
+          <span class="spark-title">TB Pattern Index</span>
+          <span class="spark-pill ${tbElev ? "is-elevated" : "is-normal"}">● ${tbElev ? "Elevated" : "Normal"}</span>
+        </div>
+        <div class="spark-body">
+          <div class="spark-metric">${tbPct}<span>%</span><span class="spark-arrow">${tbElev ? "↑" : "↓"}</span></div>
+          ${buildSparkSVG(spark1, tbElev ? "#f59e0b" : "#38bdf8", "sparkGrad1")}
+        </div>
+      </article>
+      <article class="sparkline-card">
+        <div class="spark-head">
+          <span class="spark-title">Opacity Asymmetry</span>
+          <span class="spark-pill ${asymElev ? "is-elevated" : "is-normal"}">● ${asymElev ? "Elevated" : "Normal"}</span>
+        </div>
+        <div class="spark-body">
+          <div class="spark-metric">${asymPct}<span>%</span><span class="spark-arrow">${asymElev ? "↑" : "↓"}</span></div>
+          ${buildSparkSVG(spark2, asymElev ? "#f59e0b" : "#0a84ff", "sparkGrad2")}
+        </div>
+      </article>
+    `;
+
+    const m = state.latestXray?.image_metrics;
+    const inp = state.currentResult?.inputs;
+    const p1 = m ? Math.round((m.upper_zone_opacity || 0.5) * 100) : Math.round(((inp?.cough_severity ?? 2) / 3) * 100);
+    const p2 = m ? Math.round((m.lower_zone_opacity || 0.65) * 100) : Math.round(((inp?.fatigue ?? 2.2) / 3) * 100);
+    const p3 = Math.min(100, Math.round(((inp?.cough_duration_weeks ?? 3) / 8) * 100));
+
+    const paramRows = [
+      { name: m ? "Upper Zone Opacity" : "Cough Severity", val: p1, norm: 50 },
+      { name: m ? "Lower Zone Clarity" : "Fatigue / Systemic", val: p2, norm: 65 },
+      { name: "Cough Duration Index", val: p3, norm: 50 },
+    ];
+
+    paramWrap.innerHTML = `
+      <div class="panel-header" style="margin-bottom:0.75rem;">
+        <div>
+          <h2>Spirometric &amp; Fuzzy Parameters</h2>
+          <p class="panel-desc">Normalized respiratory &amp; symptom activation thresholds</p>
+        </div>
+      </div>
+      <div class="param-bars-list">
+        ${paramRows.map((row) => {
+          const isWarn = row.val >= row.norm;
+          return `
+            <div>
+              <div class="param-bar-head">
+                <span class="param-bar-name">${esc(row.name)}</span>
+                <span class="param-bar-vals">
+                  <strong>${row.val}%</strong>
+                  <span class="${isWarn ? "param-delta-down" : "param-delta-ok"}">${isWarn ? "↑" : "↓"} ${row.norm}% cutoff</span>
+                </span>
+              </div>
+              <div class="param-capsule-track">
+                <div class="param-capsule-fill ${isWarn ? "is-amber" : ""}" style="width:${Math.max(8, row.val)}%"></div>
+              </div>
+            </div>
+          `;
+        }).join("")}
+      </div>
+    `;
+
+    const isDoctor = state.user?.account_type === "doctor";
+    const cards = [
+      {
+        nav: "screening",
+        dot: "is-green",
+        title: "Symptom Lab",
+        svg: `<svg viewBox="0 0 64 64" width="60" height="60" fill="none"><circle cx="32" cy="32" r="24" fill="rgba(56,189,248,0.16)" stroke="#38bdf8" stroke-width="1.6"/><path d="M14 33h10l4-11 7 21 5-13h10" stroke="#7dd3fc" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+      },
+      {
+        nav: isDoctor ? "doctor-queue" : "xray",
+        dot: state.xrays.some((xr) => xr.status === "pending_review") ? "is-yellow" : "is-green",
+        title: isDoctor ? "Doctor Review" : "X-Ray Scan",
+        svg: `<svg viewBox="0 0 64 64" width="60" height="60" fill="none"><rect x="14" y="10" width="36" height="44" rx="8" fill="rgba(139,92,246,0.18)" stroke="#c084fc" stroke-width="1.6"/><path d="M32 19v18m-7-12c-3.5 1.5-5 5-5 8.5 0 3.5 2 6 4.5 6 2 0 3.8-1.5 5-3.8m7-10.7c3.5 1.5 5 5 5 8.5 0 3.5-2 6-4.5 6-2 0-3.8-1.5-5-3.8" stroke="#e9d5ff" stroke-width="2" stroke-linecap="round"/></svg>`,
+      },
+      {
+        nav: "patient-guide",
+        dot: "is-green",
+        title: "Patient Q&A",
+        svg: `<svg viewBox="0 0 64 64" width="60" height="60" fill="none"><circle cx="32" cy="32" r="24" fill="rgba(34,197,94,0.16)" stroke="#4ade80" stroke-width="1.6"/><path d="M22 25h20M22 33h14M22 41h9" stroke="#86efac" stroke-width="2.6" stroke-linecap="round"/></svg>`,
+      },
+    ];
+
+    modWrap.innerHTML = `
+      <div class="panel-header" style="margin-bottom:0.65rem;">
+        <div>
+          <h2>Related Diagnostic Modules</h2>
+          <p class="panel-desc">Connected pulmonary screening &amp; guidance tools</p>
+        </div>
+        <button type="button" class="btn btn-glass btn-sm" data-nav="about">View All ›</button>
+      </div>
+      <div class="organ-module-grid">
+        ${cards.map((c) => `
+          <button type="button" class="organ-module-card" data-mod-nav="${c.nav}">
+            <span class="organ-dot ${c.dot}" aria-hidden="true"></span>
+            <div class="organ-visual">${c.svg}</div>
+            <div class="organ-pill-foot">
+              <span>${esc(c.title)}</span>
+              <span class="organ-arrow-circle" aria-hidden="true">↗</span>
+            </div>
+          </button>
+        `).join("")}
+      </div>
+    `;
+
+    modWrap.querySelectorAll("[data-mod-nav]").forEach((btn) => {
+      btn.addEventListener("click", () => navigateTo(btn.dataset.modNav));
+    });
+    modWrap.querySelectorAll("[data-nav]").forEach((btn) => {
+      btn.addEventListener("click", () => navigateTo(btn.dataset.nav));
+    });
+  }
+
+  function renderSystemStatusStrip() {
+    const wrap = document.getElementById("overview-system-status");
+    if (!wrap || !state.system) return;
+    const isRF = state.system.engine_mode === "random_forest";
+    const pilOk = state.system.packages?.PIL !== false;
+    wrap.innerHTML = `
+      <div class="sys-status-items">
+        <div class="sys-status-item">
+          <span class="status-dot" style="background:var(--ok);"></span>
+          <div>
+            <strong>${isRF ? "Random Forest + SHAP" : "Fuzzy Demo Engine"}</strong>
+            <small>Operational</small>
+          </div>
+        </div>
+        <div class="sys-status-item">
+          <span class="status-dot" style="background:var(--ok);"></span>
+          <div>
+            <strong>Fuzzy Membership Engine</strong>
+            <small>Operational · 18 curves</small>
+          </div>
+        </div>
+        <div class="sys-status-item ${pilOk ? "" : "is-warn"}">
+          <span class="status-dot" style="background:${pilOk ? "var(--ok)" : "var(--warn)"};"></span>
+          <div>
+            <strong>X-Ray Image Processor</strong>
+            <small>${pilOk ? "Operational · Lung ROI" : "Limited"}</small>
+          </div>
+        </div>
+      </div>
+      <div class="toolbar-row">
+        <button type="button" class="btn btn-glass btn-sm" id="status-theme-btn">Switch Theme</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="status-audit-btn">Audit Trail →</button>
+      </div>
+    `;
+    document.getElementById("status-theme-btn")?.addEventListener("click", toggleThemeQuick);
+    document.getElementById("status-audit-btn")?.addEventListener("click", () => navigateTo("settings"));
   }
 
   function renderOverviewRecentTable() {
@@ -796,11 +1335,21 @@
     const r = 64;
     const c = 2 * Math.PI * r;
     const offset = c * (1 - Math.max(0, Math.min(100, percent)) / 100);
-    const stroke = isTB ? "#f59e0b" : "#10b981";
+    const gid = isTB ? "gaugeGradWarn" : "gaugeGradOk";
     return `
       <svg viewBox="0 0 160 160" width="168" height="168" role="img" aria-label="Model score ${percent}%">
-        <circle cx="80" cy="80" r="${r}" fill="none" stroke="var(--bg-subtle)" stroke-width="14" />
-        <circle cx="80" cy="80" r="${r}" fill="none" stroke="${stroke}" stroke-width="14"
+        <defs>
+          <linearGradient id="gaugeGradWarn" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#fbbf24"/>
+            <stop offset="100%" stop-color="#f59e0b"/>
+          </linearGradient>
+          <linearGradient id="gaugeGradOk" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#38bdf8"/>
+            <stop offset="100%" stop-color="#22c55e"/>
+          </linearGradient>
+        </defs>
+        <circle cx="80" cy="80" r="${r}" fill="none" stroke="rgba(148,163,184,0.18)" stroke-width="14" />
+        <circle cx="80" cy="80" r="${r}" fill="none" stroke="url(#${gid})" stroke-width="14"
           stroke-linecap="round" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${offset.toFixed(1)}"
           transform="rotate(-90 80 80)" />
         <text x="80" y="76" text-anchor="middle" font-size="26" font-weight="800" fill="var(--text-primary)">${percent}%</text>
@@ -960,7 +1509,7 @@
     if (!sub) {
       wrap.innerHTML = `
         <div class="empty-state">
-          <div class="empty-icon" aria-hidden="true">🩻</div>
+          <div class="empty-icon" aria-hidden="true">◎</div>
           <p class="muted-text">Upload a chest X-ray to view the processed opacity overlay, lung-zone metrics, and tracking ID.</p>
         </div>
       `;
@@ -1473,6 +2022,23 @@
     });
     document.getElementById("quick-new-screening-btn").addEventListener("click", () => navigateTo("screening"));
 
+    const topSearch = document.getElementById("topbar-search");
+    if (topSearch) {
+      topSearch.addEventListener("keydown", (e) => {
+        if (e.key !== "Enter") return;
+        e.preventDefault();
+        const q = topSearch.value.trim();
+        if (!q) return;
+        if (state.user?.account_type === "doctor" && q.toLowerCase().startsWith("xray")) {
+          document.getElementById("doctor-search").value = q;
+          navigateTo("doctor-queue");
+        } else {
+          document.getElementById("history-search").value = q;
+          navigateTo("history");
+        }
+      });
+    }
+
     document.getElementById("patient-guide-form").addEventListener("submit", (e) => {
       e.preventDefault();
       const input = document.getElementById("patient-guide-question");
@@ -1799,3 +2365,30 @@
 
   document.addEventListener("DOMContentLoaded", init);
 })();
+
+// ---------- Glass UI click ripple effect ----------
+document.addEventListener("click", (event) => {
+  const target = event.target.closest(
+    "button, .quick-action-card, .nav-item"
+  );
+
+  if (!target || target.disabled) return;
+
+  const rect = target.getBoundingClientRect();
+  const ripple = document.createElement("span");
+
+  const size = Math.max(rect.width, rect.height) * 1.8;
+
+  ripple.className = "click-ripple";
+  ripple.style.width = `${size}px`;
+  ripple.style.height = `${size}px`;
+  ripple.style.left = `${event.clientX - rect.left}px`;
+  ripple.style.top = `${event.clientY - rect.top}px`;
+
+  target.appendChild(ripple);
+
+  ripple.addEventListener("animationend", () => {
+    ripple.remove();
+  }, { once: true });
+});
+

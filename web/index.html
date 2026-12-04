@@ -13,9 +13,15 @@
     } catch (_) {}
   </script>
   <title>PulmoFuzzy AI · Hybrid TB Research Interface</title>
-  <link rel="stylesheet" href="/static/styles.css?v=xray-dual-portal-1">
+  <link rel="stylesheet" href="/static/styles.css?v=pulmo-lumina-5">
 </head>
 <body>
+  <div class="ambient-mesh" aria-hidden="true">
+    <span class="mesh-orb orb-lavender"></span>
+    <span class="mesh-orb orb-blue"></span>
+    <span class="mesh-orb orb-cyan"></span>
+    <span class="mesh-orb orb-pink"></span>
+  </div>
   <!-- Live region for announcements -->
   <div id="toast-region" class="toast-region" role="status" aria-live="polite" aria-atomic="true"></div>
 
@@ -24,13 +30,15 @@
     <div class="auth-hero">
       <div class="auth-hero-top">
         <div class="brand-badge">
-          <svg class="brand-icon" viewBox="0 0 32 32" aria-hidden="true">
-            <rect x="2" y="2" width="28" height="28" rx="8" fill="currentColor" opacity="0.14"/>
-            <path d="M16 7v9m0 0l-5.5 4.5M16 16l5.5 4.5M10.5 11.5C8 12.5 7 15.5 7 18.5c0 3.5 2 6 4.5 6 2 0 3.5-1.5 4.5-3.5m5.5-9.5C24 12.5 25 15.5 25 18.5c0 3.5-2 6-4.5 6-2 0-3.5-1.5-4.5-3.5" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
-          </svg>
-          <span>PulmoFuzzy AI</span>
+          <span class="brand-orb" aria-hidden="true">
+            <svg class="brand-icon" viewBox="0 0 32 32" fill="none">
+              <path d="M16 4L26 9.5V22.5L16 28L6 22.5V9.5L16 4Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" fill="currentColor" fill-opacity="0.16"/>
+              <path d="M16 9v7.5m0 0l-4.5 3.6M16 16.5l4.5 3.6M11.5 12.2C9.5 13 8.5 15.5 8.5 18c0 2.8 1.6 4.8 3.6 4.8 1.6 0 2.9-1.2 3.9-2.8m4.5-7.8c2 .8 3 3.3 3 5.8 0 2.8-1.6 4.8-3.6 4.8-1.6 0-2.9-1.2-3.9-2.8" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </span>
+          <span class="brand-wordmark">PULMOFUZZY</span>
         </div>
-        <button id="auth-theme-toggle" type="button" class="btn btn-ghost btn-sm theme-toggle-btn" aria-label="Toggle color theme">
+        <button id="auth-theme-toggle" type="button" class="btn btn-glass btn-sm theme-toggle-btn" aria-label="Toggle color theme">
           <span class="theme-icon-sun" aria-hidden="true">☀</span>
           <span class="theme-icon-moon" aria-hidden="true">☾</span>
           <span class="theme-label-text">Theme</span>
@@ -41,31 +49,36 @@
         <span class="pill-tag">Research Prototype · v2.0</span>
         <h1>Hybrid TB Diagnostic Research Platform</h1>
         <p class="hero-subtitle">
-          An explainable symptom-modeling workspace combining triangular fuzzy membership representations,
-          Random Forest classification, and feature attribution analysis.
+          An explainable pulmonary modeling workspace combining triangular fuzzy membership representations,
+          chest X-ray lung-zone analysis, and Random Forest attribution.
         </p>
 
         <div class="architecture-mini-grid">
           <article class="mini-feature-card">
-            <div class="mini-step">01</div>
+            <div class="mini-step">01 · FUZZY</div>
             <h2>Fuzzy Membership Engine</h2>
             <p>Transforms discrete 0–3 symptom severities into continuous Low, Medium, and High membership degrees.</p>
           </article>
           <article class="mini-feature-card">
-            <div class="mini-step">02</div>
+            <div class="mini-step">02 · XAI</div>
             <h2>Random Forest + Fallback</h2>
             <p>Runs your trained Random Forest model with SHAP, or an interactive Fuzzy Demo Engine out of the box.</p>
           </article>
           <article class="mini-feature-card">
-            <div class="mini-step">03</div>
-            <h2>X-Ray Imaging &amp; Doctor Tracking</h2>
+            <div class="mini-step">03 · IMAGING</div>
+            <h2>X-Ray &amp; Doctor Tracking</h2>
             <p>Upload chest X-rays for automated lung-zone analysis and track clinician reviews in real time.</p>
           </article>
         </div>
       </div>
 
       <div class="safety-callout">
-        <span class="safety-icon" aria-hidden="true">⚠</span>
+        <span class="safety-icon" aria-hidden="true">
+          <svg viewBox="0 0 20 20" width="18" height="18" fill="none">
+            <path d="M10 2.5L18.2 16.8H1.8L10 2.5Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
+            <path d="M10 8v4M10 14.3h.01" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+          </svg>
+        </span>
         <div>
           <strong>Educational &amp; Research Use Only:</strong> Not a medical diagnosis or clinical decision tool.
           Symptoms alone cannot confirm or exclude tuberculosis.
@@ -188,16 +201,18 @@
   <div id="app-shell" class="app-shell" hidden>
     <div id="mobile-backdrop" class="mobile-backdrop" hidden></div>
 
-    <!-- Sidebar -->
+    <!-- Floating Glass Sidebar -->
     <aside id="sidebar" class="sidebar" aria-label="Primary Navigation">
       <div class="sidebar-header">
         <div class="brand-badge">
-          <svg class="brand-icon" viewBox="0 0 32 32" aria-hidden="true">
-            <rect x="2" y="2" width="28" height="28" rx="8" fill="currentColor" opacity="0.14"/>
-            <path d="M16 7v9m0 0l-5.5 4.5M16 16l5.5 4.5M10.5 11.5C8 12.5 7 15.5 7 18.5c0 3.5 2 6 4.5 6 2 0 3.5-1.5 4.5-3.5m5.5-9.5C24 12.5 25 15.5 25 18.5c0 3.5-2 6-4.5 6-2 0-3.5-1.5-4.5-3.5" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
-          </svg>
+          <span class="brand-orb" aria-hidden="true">
+            <svg class="brand-icon" viewBox="0 0 32 32" fill="none">
+              <path d="M16 4L26 9.5V22.5L16 28L6 22.5V9.5L16 4Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" fill="currentColor" fill-opacity="0.18"/>
+              <path d="M16 9v7.5m0 0l-4.5 3.6M16 16.5l4.5 3.6M11.5 12.2C9.5 13 8.5 15.5 8.5 18c0 2.8 1.6 4.8 3.6 4.8 1.6 0 2.9-1.2 3.9-2.8m4.5-7.8c2 .8 3 3.3 3 5.8 0 2.8-1.6 4.8-3.6 4.8-1.6 0-2.9-1.2-3.9-2.8" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </span>
           <div>
-            <div class="brand-name">PulmoFuzzy AI</div>
+            <div class="brand-name">PULMOFUZZY</div>
             <div class="brand-sub">TB Research Suite</div>
           </div>
         </div>
@@ -207,48 +222,94 @@
       <nav class="sidebar-nav" aria-label="Workspace sections">
         <div class="nav-group-label">Workspace</div>
         <button type="button" class="nav-item is-active" data-page="overview">
-          <span class="nav-icon" aria-hidden="true">◈</span>
+          <span class="nav-icon" aria-hidden="true">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 8.5L10 3l7 5.5V16a1 1 0 0 1-1 1h-3.5v-4.5h-5V17H4a1 1 0 0 1-1-1V8.5Z"/>
+            </svg>
+          </span>
           <span>Overview</span>
         </button>
         <button type="button" class="nav-item" data-page="screening">
-          <span class="nav-icon" aria-hidden="true">✚</span>
+          <span class="nav-icon" aria-hidden="true">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 10h3l2-5 3.5 10 2.2-5H17"/>
+            </svg>
+          </span>
           <span>TB Screening Lab</span>
         </button>
         <button type="button" class="nav-item" data-page="patient-guide">
-          <span class="nav-icon" aria-hidden="true">✦</span>
+          <span class="nav-icon" aria-hidden="true">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h7A2.5 2.5 0 0 1 16 5.5v6A2.5 2.5 0 0 1 13.5 14H8l-4 3v-3.5"/>
+            </svg>
+          </span>
           <span>Patient Q&amp;A Guide</span>
         </button>
         <button type="button" class="nav-item" data-page="results">
-          <span class="nav-icon" aria-hidden="true">◎</span>
+          <span class="nav-icon" aria-hidden="true">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="10" cy="10" r="6.5"/>
+              <path d="M10 3.5V10l4.5 2.5"/>
+            </svg>
+          </span>
           <span>Prediction &amp; XAI</span>
         </button>
         <button type="button" class="nav-item" data-page="xray">
-          <span class="nav-icon" aria-hidden="true">🩻</span>
+          <span class="nav-icon" aria-hidden="true">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="3" width="14" height="14" rx="3"/>
+              <path d="M10 6.5v7M7.5 8.5c-1.5.5-2 2-2 3.5s1 2.5 2.3 2.5c1 0 1.7-.7 2.2-1.7m2.5-4.3c1.5.5 2 2 2 3.5s-1 2.5-2.3 2.5c-1 0-1.7-.7-2.2-1.7"/>
+            </svg>
+          </span>
           <span>X-Ray Upload &amp; Track</span>
           <span id="nav-xray-count" class="nav-badge">0</span>
         </button>
         <button id="nav-doctor-queue-btn" type="button" class="nav-item doctor-only" data-page="doctor-queue" hidden>
-          <span class="nav-icon" aria-hidden="true">🩺</span>
+          <span class="nav-icon" aria-hidden="true">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M6 3v5a4 4 0 0 0 8 0V3M10 12v3a2.5 2.5 0 0 0 5 0v-1.5"/>
+              <circle cx="15" cy="12" r="1.5"/>
+            </svg>
+          </span>
           <span>Doctor X-Ray Review</span>
           <span id="nav-pending-count" class="nav-badge">0</span>
         </button>
         <button type="button" class="nav-item" data-page="history">
-          <span class="nav-icon" aria-hidden="true">◷</span>
+          <span class="nav-icon" aria-hidden="true">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="4" y="3.5" width="12" height="13" rx="2"/>
+              <path d="M7.5 7.5h5M7.5 10.5h5M7.5 13.5h3"/>
+            </svg>
+          </span>
           <span>Screening History</span>
           <span id="nav-history-count" class="nav-badge">0</span>
         </button>
 
         <div class="nav-group-label doctor-only" id="nav-ml-group" hidden>ML &amp; Governance</div>
         <button type="button" class="nav-item doctor-only" data-page="insights" hidden>
-          <span class="nav-icon" aria-hidden="true">◩</span>
+          <span class="nav-icon" aria-hidden="true">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 15.5V9M8.5 15.5V5M13 15.5V11M17 15.5V7"/>
+            </svg>
+          </span>
           <span>Model &amp; Dataset</span>
         </button>
         <button type="button" class="nav-item" data-page="settings">
-          <span class="nav-icon" aria-hidden="true">⚙</span>
+          <span class="nav-icon" aria-hidden="true">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="10" cy="10" r="2.7"/>
+              <path d="M10 3v1.8M10 15.2V17M3 10h1.8M15.2 10H17M5.1 5.1l1.3 1.3M13.6 13.6l1.3 1.3M14.9 5.1l-1.3 1.3M6.4 13.6l-1.3 1.3"/>
+            </svg>
+          </span>
           <span>Profile &amp; Theme</span>
         </button>
         <button type="button" class="nav-item" data-page="about">
-          <span class="nav-icon" aria-hidden="true">ⓘ</span>
+          <span class="nav-icon" aria-hidden="true">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="10" cy="10" r="7"/>
+              <path d="M10 9v4.5M10 6.5h.01"/>
+            </svg>
+          </span>
           <span>Architecture &amp; Safety</span>
         </button>
       </nav>
@@ -261,7 +322,7 @@
             <div id="sidebar-user-role" class="user-mini-role">Principal Researcher</div>
           </div>
         </div>
-        <button id="sidebar-logout-btn" type="button" class="btn btn-outline btn-full btn-sm">
+        <button id="sidebar-logout-btn" type="button" class="btn btn-glass btn-full btn-sm">
           <span aria-hidden="true">↪</span> Sign Out
         </button>
       </div>
@@ -271,21 +332,33 @@
     <div class="main-column">
       <header class="topbar">
         <div class="topbar-left">
-          <button id="mobile-menu-btn" type="button" class="btn btn-ghost btn-icon mobile-only" aria-label="Open navigation">☰</button>
+          <button id="mobile-menu-btn" type="button" class="btn btn-ghost btn-icon mobile-only" aria-label="Open navigation">
+            <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+              <path d="M3 5h14M3 10h14M3 15h14"/>
+            </svg>
+          </button>
           <div>
             <h1 id="page-title" class="page-title">Overview Dashboard</h1>
-            <p id="page-subtitle" class="page-subtitle">Real-time hybrid screening metrics and system health</p>
+            <p id="page-subtitle" class="page-subtitle">Real-time hybrid screening metrics and pulmonary telemetry</p>
           </div>
         </div>
 
         <div class="topbar-actions">
+          <div class="topbar-search-wrap">
+            <svg class="topbar-search-icon" viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8">
+              <circle cx="9" cy="9" r="5.5"/>
+              <path d="M13.5 13.5L17 17" stroke-linecap="round"/>
+            </svg>
+            <input id="topbar-search" type="search" placeholder="Search cases or X-rays..." aria-label="Quick search cases or X-rays">
+          </div>
+
           <div id="portal-role-pill" class="pill-tag" title="Signed-in Perspective">User Portal</div>
           <div id="engine-status-pill" class="status-pill" title="Active Inference Engine">
             <span class="status-dot" aria-hidden="true"></span>
             <span id="engine-status-text">Checking engine...</span>
           </div>
 
-          <button id="header-theme-toggle" type="button" class="btn btn-outline btn-sm theme-toggle-btn" aria-label="Switch color theme">
+          <button id="header-theme-toggle" type="button" class="btn btn-glass btn-sm theme-toggle-btn" aria-label="Switch color theme">
             <span class="theme-icon-sun" aria-hidden="true">☀</span>
             <span class="theme-icon-moon" aria-hidden="true">☾</span>
             <span id="header-theme-label">Theme</span>
@@ -313,29 +386,71 @@
       <main id="main-content" class="main-content">
         <!-- PAGE 1: OVERVIEW -->
         <section id="page-overview" class="page-section is-active" aria-labelledby="page-title">
+          <!-- Lumina 4-KPI Row with Circular Icon Badges -->
           <div class="kpi-grid">
             <article class="kpi-card">
-              <div class="kpi-label">Screenings Run</div>
-              <div id="kpi-total" class="kpi-value">0</div>
-              <div class="kpi-foot">Saved in your workspace history</div>
+              <div class="kpi-icon-badge kpi-icon-purple" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M3 12h4l3-7 4 14 3-7h4"/>
+                </svg>
+              </div>
+              <div class="kpi-meta">
+                <div class="kpi-label">Screenings Run</div>
+                <div id="kpi-total" class="kpi-value">0</div>
+                <div class="kpi-foot kpi-delta-up">Saved in workspace history</div>
+              </div>
             </article>
+
             <article class="kpi-card">
-              <div class="kpi-label">TB-Labelled Pattern</div>
-              <div id="kpi-flagged" class="kpi-value kpi-accent-warn">0</div>
-              <div class="kpi-foot">Cases scoring ≥ 50% pattern threshold</div>
+              <div class="kpi-icon-badge kpi-icon-amber" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 3l8 4v5c0 5-3.5 8.5-8 9.5-4.5-1-8-4.5-8-9.5V7l8-4z"/>
+                  <path d="M12 9v4M12 16h.01"/>
+                </svg>
+              </div>
+              <div class="kpi-meta">
+                <div class="kpi-label">TB-Labelled Pattern</div>
+                <div id="kpi-flagged" class="kpi-value kpi-accent-warn">0</div>
+                <div class="kpi-foot">Cases ≥ 50% pattern threshold</div>
+              </div>
             </article>
+
             <article class="kpi-card">
-              <div class="kpi-label">Inference Engine</div>
-              <div id="kpi-engine" class="kpi-value kpi-value-sm">Fuzzy Demo</div>
-              <div id="kpi-engine-sub" class="kpi-foot">25 fuzzy + raw features active</div>
+              <div class="kpi-icon-badge kpi-icon-cyan" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="6" y="6" width="12" height="12" rx="3"/>
+                  <path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/>
+                </svg>
+              </div>
+              <div class="kpi-meta">
+                <div class="kpi-label">Inference Engine</div>
+                <div id="kpi-engine" class="kpi-value kpi-value-sm">Fuzzy Demo</div>
+                <div id="kpi-engine-sub" class="kpi-foot">25 fuzzy + raw features active</div>
+              </div>
             </article>
+
             <article class="kpi-card">
-              <div class="kpi-label" id="kpi-xray-label">X-Ray Submissions</div>
-              <div id="kpi-xray-total" class="kpi-value kpi-value-sm">0</div>
-              <div id="kpi-xray-sub" class="kpi-foot">0 pending doctor review</div>
+              <div class="kpi-icon-badge kpi-icon-blue" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="4" width="18" height="16" rx="3"/>
+                  <path d="M12 8v8M9 10c-1.8.8-2.5 2.5-2.5 4.2 0 1.8 1.1 3 2.5 3 1.2 0 2.2-.9 3-2.2m3-5c1.8.8 2.5 2.5 2.5 4.2 0 1.8-1.1 3-2.5 3-1.2 0-2.2-.9-3-2.2"/>
+                </svg>
+              </div>
+              <div class="kpi-meta">
+                <div class="kpi-label" id="kpi-xray-label">X-Ray Submissions</div>
+                <div id="kpi-xray-total" class="kpi-value kpi-value-sm">0</div>
+                <div id="kpi-xray-sub" class="kpi-foot">0 pending doctor review</div>
+              </div>
             </article>
           </div>
 
+          <!-- Pulmonary Diagnostic Showcase + Lung-Zone Vertical Capsule Bars (Image 2 Hero Row) -->
+          <div class="grid-pulmo-hero">
+            <article class="panel pulmo-stage-panel" id="overview-pulmo-stage"></article>
+            <article class="panel pulmo-lobe-panel" id="overview-lobe-chart"></article>
+          </div>
+
+          <!-- Lumina Spline Trajectory + Donut Ring Progress (Image 1 Middle Row) -->
           <div class="grid-2-1">
             <article class="panel">
               <div class="panel-header">
@@ -343,9 +458,46 @@
                   <h2>Screening Score Trajectory</h2>
                   <p class="panel-desc">Recent model/fuzzy scores across your screening sessions</p>
                 </div>
-                <button type="button" class="btn btn-outline btn-sm" data-nav="screening">Run Screening</button>
+                <button type="button" class="btn btn-glass btn-sm" data-nav="screening">Run Screening</button>
               </div>
               <div id="overview-chart-wrap" class="chart-box"></div>
+            </article>
+
+            <article class="panel">
+              <div class="panel-header">
+                <div>
+                  <h2>Pattern Distribution &amp; Norm</h2>
+                  <p class="panel-desc">Screening threshold split &amp; pulmonary index</p>
+                </div>
+                <button type="button" class="btn btn-ghost btn-sm" data-nav="results">Inspect XAI →</button>
+              </div>
+              <div id="overview-progress-ring"></div>
+            </article>
+          </div>
+
+          <!-- Risk Sparklines + Parameter Bars + Related Clinical Modules (Image 2 Lower Row) -->
+          <div class="grid-pulmo-lower">
+            <div class="pulmo-metrics-col">
+              <div id="overview-risk-cards" class="risk-spark-grid"></div>
+              <article class="panel" id="overview-param-bars"></article>
+            </div>
+            <article class="panel" id="overview-modules-row"></article>
+          </div>
+
+          <!-- Lumina System Status Strip -->
+          <article class="panel system-status-bar" id="overview-system-status"></article>
+
+          <!-- Recent Screenings & Quick Launch -->
+          <div class="grid-2-1">
+            <article class="panel">
+              <div class="panel-header">
+                <div>
+                  <h2>Recent Screenings</h2>
+                  <p class="panel-desc">Click any entry to inspect its full fuzzy &amp; explainability report</p>
+                </div>
+                <button type="button" class="btn btn-ghost btn-sm" data-nav="history">View all history →</button>
+              </div>
+              <div id="overview-recent-table" class="table-wrap"></div>
             </article>
 
             <article class="panel">
@@ -357,47 +509,55 @@
               </div>
               <div class="quick-actions-list">
                 <button type="button" class="quick-action-card" data-nav="xray">
-                  <span class="qa-icon" aria-hidden="true">🩻</span>
+                  <span class="qa-icon" aria-hidden="true">
+                    <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
+                      <rect x="3" y="3" width="14" height="14" rx="3"/>
+                      <path d="M10 6.5v7M7.5 8.5c-1.5.5-2 2-2 3.5s1 2.5 2.3 2.5c1 0 1.7-.7 2.2-1.7m2.5-4.3c1.5.5 2 2 2 3.5s-1 2.5-2.3 2.5c-1 0-1.7-.7-2.2-1.7"/>
+                    </svg>
+                  </span>
                   <span>
                     <strong>Upload Chest X-Ray</strong>
                     <small>Image processing, opacity heatmap &amp; doctor tracking</small>
                   </span>
                 </button>
                 <button type="button" class="quick-action-card doctor-only" data-nav="doctor-queue" hidden>
-                  <span class="qa-icon" aria-hidden="true">🩺</span>
+                  <span class="qa-icon" aria-hidden="true">
+                    <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
+                      <path d="M6 3v5a4 4 0 0 0 8 0V3M10 12v3a2.5 2.5 0 0 0 5 0v-1.5"/>
+                      <circle cx="15" cy="12" r="1.5"/>
+                    </svg>
+                  </span>
                   <span>
                     <strong>Doctor X-Ray Review Queue</strong>
                     <small>Inspect patient X-ray uploads and add clinical verdicts</small>
                   </span>
                 </button>
                 <button type="button" class="quick-action-card" data-nav="screening">
-                  <span class="qa-icon" aria-hidden="true">✚</span>
+                  <span class="qa-icon" aria-hidden="true">
+                    <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
+                      <path d="M3 10h3l2-5 3.5 10 2.2-5H17"/>
+                    </svg>
+                  </span>
                   <span>
                     <strong>Single Case Screening</strong>
                     <small>Interactive sliders + live fuzzy curve visualization</small>
                   </span>
                 </button>
                 <button type="button" class="quick-action-card" data-nav="settings">
-                  <span class="qa-icon" aria-hidden="true">◐</span>
+                  <span class="qa-icon" aria-hidden="true">
+                    <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
+                      <circle cx="10" cy="10" r="2.7"/>
+                      <path d="M10 3v1.8M10 15.2V17M3 10h1.8M15.2 10H17M5.1 5.1l1.3 1.3M13.6 13.6l1.3 1.3M14.9 5.1l-1.3 1.3M6.4 13.6l-1.3 1.3"/>
+                    </svg>
+                  </span>
                   <span>
                     <strong>Theme &amp; Profile</strong>
-                    <small>Switch Light / Dark / System mode &amp; audit trail</small>
+                    <small>Switch Lumina Glass / Pulmo Dark &amp; audit trail</small>
                   </span>
                 </button>
               </div>
             </article>
           </div>
-
-          <article class="panel">
-            <div class="panel-header">
-              <div>
-                <h2>Recent Screenings</h2>
-                <p class="panel-desc">Click any entry to inspect its full fuzzy &amp; explainability report</p>
-              </div>
-              <button type="button" class="btn btn-ghost btn-sm" data-nav="history">View all history →</button>
-            </div>
-            <div id="overview-recent-table" class="table-wrap"></div>
-          </article>
         </section>
 
         <!-- PAGE 2: TB SCREENING LAB -->
@@ -586,8 +746,8 @@
                 <div id="result-class-banner" class="class-banner"></div>
                 <p id="result-disclaimer" class="muted-text small-text"></p>
                 <div class="results-actions">
-                  <button id="export-json-btn" type="button" class="btn btn-outline btn-sm">⬇ Export JSON</button>
-                  <button id="export-csv-btn" type="button" class="btn btn-outline btn-sm">⬇ Export CSV</button>
+                  <button id="export-json-btn" type="button" class="btn btn-outline btn-sm">↓ Export JSON</button>
+                  <button id="export-csv-btn" type="button" class="btn btn-outline btn-sm">↓ Export CSV</button>
                   <button id="print-report-btn" type="button" class="btn btn-outline btn-sm">⎙ Print Report</button>
                   <button type="button" class="btn btn-primary btn-sm" data-nav="screening">New Screening</button>
                 </div>
@@ -679,7 +839,7 @@
               </div>
               <div id="xray-latest-result">
                 <div class="empty-state">
-                  <div class="empty-icon" aria-hidden="true">🩻</div>
+                  <div class="empty-icon" aria-hidden="true">◎</div>
                   <p class="muted-text">Upload a chest X-ray to view the processed opacity overlay, lung-zone metrics, and tracking ID.</p>
                 </div>
               </div>
@@ -776,7 +936,7 @@
                 <p class="panel-desc">Filter, inspect, export, or manage your saved screening sessions</p>
               </div>
               <div class="toolbar-row">
-                <button id="history-export-all-btn" type="button" class="btn btn-outline btn-sm">⬇ Export All CSV</button>
+                <button id="history-export-all-btn" type="button" class="btn btn-outline btn-sm">↓ Export All CSV</button>
                 <button id="history-clear-btn" type="button" class="btn btn-danger-outline btn-sm">Clear History</button>
               </div>
             </div>
@@ -856,7 +1016,7 @@
               <div class="panel-header">
                 <div>
                   <h2>Appearance &amp; Theme</h2>
-                  <p class="panel-desc">Choose Light, Dark, or follow your operating system automatically</p>
+                  <p class="panel-desc">Switch between Lumina Glass (Light), Pulmo Midnight (Dark), or OS System</p>
                 </div>
               </div>
               <div class="theme-cards-grid" role="radiogroup" aria-label="Color theme preference">
@@ -867,13 +1027,13 @@
                 </button>
                 <button type="button" class="theme-choice-card" data-theme-choice="light">
                   <span class="theme-preview theme-preview-light" aria-hidden="true">☀</span>
-                  <strong>Light Mode</strong>
-                  <small>High-clarity clinical daylight</small>
+                  <strong>Lumina Glass</strong>
+                  <small>Frosted mesh-gradient glass</small>
                 </button>
                 <button type="button" class="theme-choice-card" data-theme-choice="dark">
                   <span class="theme-preview theme-preview-dark" aria-hidden="true">☾</span>
-                  <strong>Dark Mode</strong>
-                  <small>Low-glare obsidian lab theme</small>
+                  <strong>Pulmo Midnight</strong>
+                  <small>Obsidian clinical telemetry</small>
                 </button>
               </div>
             </article>
@@ -1013,6 +1173,6 @@
     <div id="modal-body" class="modal-body"></div>
   </dialog>
 
-  <script src="/static/app.js?v=xray-dual-portal-1" defer></script>
+  <script src="/static/app.js?v=pulmo-lumina-5" defer></script>
 </body>
 </html>
