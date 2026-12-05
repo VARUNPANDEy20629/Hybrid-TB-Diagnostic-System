@@ -26,7 +26,6 @@
 </div>
 
 ---
-
 > [!CAUTION]
 > ## ⚠️ Medical Safety Notice
 > This application is an **educational and research prototype — NOT a medical diagnostic device**. It must **not** be used to diagnose, rule out, triage, or treat tuberculosis.
