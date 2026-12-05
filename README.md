@@ -14,7 +14,7 @@
   <a href="https://docs.pytest.org/"><img src="https://img.shields.io/badge/Tests-pytest-0A9EDC?style=for-the-badge&logo=pytest&logoColor=white" alt="pytest"></a>
 </p>
 
-<p>
+<p></p>
   <a href="#-patient-vs-doctor-portals">Dual Portals</a> •
   <a href="#-chest-x-ray-image-processing">X-Ray Engine</a> •
   <a href="#-architecture--workflow">Architecture</a> •
