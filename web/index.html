@@ -14,6 +14,7 @@
   </script>
   <title>PulmoFuzzy AI · Hybrid TB Care &amp; Diagnostics</title>
   <link rel="stylesheet" href="/static/styles.css?v=split-auth-v2">
+<link rel="stylesheet" href="/static/dashboard-redesign.css?v=midnight-v5">
 </head>
 <body>
   <!-- Live region for announcements -->
@@ -40,8 +41,8 @@
             <span>PulmoFuzzy<sup>AI</sup></span>
           </div>
           <button id="auth-theme-toggle" type="button" class="btn btn-ghost btn-sm theme-toggle-btn" aria-label="Toggle color theme">
-            <span class="theme-icon-sun" aria-hidden="true">☀</span>
-            <span class="theme-icon-moon" aria-hidden="true">☾</span>
+            <span class="theme-icon-sun" aria-hidden="true">&#9728;</span>
+            <span class="theme-icon-moon" aria-hidden="true">&#9790;</span>
             <span class="theme-label-text">Theme</span>
           </button>
         </div>
@@ -263,7 +264,7 @@
           <div id="auth-visual-headline" class="auth-visual-headline">
             Guiding you to<br>clearer lung care
           </div>
-          <div class="auth-visual-badge" aria-hidden="true">🫁</div>
+          <div class="auth-visual-badge" aria-hidden="true">ðŸ«</div>
         </div>
 
         <div class="auth-glass-story">
@@ -310,48 +311,48 @@
       <nav class="sidebar-nav" aria-label="Workspace sections">
         <div id="nav-workspace-label" class="nav-group-label">Patient Care</div>
         <button type="button" class="nav-item is-active" data-page="overview">
-          <span class="nav-icon" aria-hidden="true">◈</span>
+          <span class="nav-icon" aria-hidden="true">&#8962;</span>
           <span id="nav-overview-label">My Care Home</span>
         </button>
         <button type="button" class="nav-item" data-page="xray">
-          <span class="nav-icon" aria-hidden="true">🩻</span>
+          <span class="nav-icon" aria-hidden="true">&#10010;</span>
           <span id="nav-xray-label">Upload Chest X-Ray</span>
           <span id="nav-xray-count" class="nav-badge">0</span>
         </button>
         <button id="nav-doctor-queue-btn" type="button" class="nav-item doctor-only" data-page="doctor-queue" hidden>
-          <span class="nav-icon" aria-hidden="true">🩺</span>
+          <span class="nav-icon" aria-hidden="true">&#128100;</span>
           <span>Patient X-Ray Queue</span>
           <span id="nav-pending-count" class="nav-badge">0</span>
         </button>
         <button type="button" class="nav-item" data-page="screening">
-          <span class="nav-icon" aria-hidden="true">✚</span>
+          <span class="nav-icon" aria-hidden="true">&#10003;</span>
           <span id="nav-screening-label">Symptom Self-Check</span>
         </button>
         <button type="button" class="nav-item patient-only" data-page="patient-guide">
-          <span class="nav-icon" aria-hidden="true">✦</span>
+          <span class="nav-icon" aria-hidden="true">&#10022;</span>
           <span>Patient Q&amp;A Guide</span>
         </button>
         <button type="button" class="nav-item" data-page="results">
-          <span class="nav-icon" aria-hidden="true">◎</span>
+          <span class="nav-icon" aria-hidden="true">&#9673;</span>
           <span id="nav-results-label">My Results</span>
         </button>
         <button type="button" class="nav-item" data-page="history">
-          <span class="nav-icon" aria-hidden="true">◷</span>
+          <span class="nav-icon" aria-hidden="true">&#8635;</span>
           <span id="nav-history-label">My History</span>
           <span id="nav-history-count" class="nav-badge">0</span>
         </button>
 
         <div class="nav-group-label doctor-only" id="nav-ml-group" hidden>ML &amp; Governance</div>
         <button type="button" class="nav-item doctor-only" data-page="insights" hidden>
-          <span class="nav-icon" aria-hidden="true">◩</span>
+          <span class="nav-icon" aria-hidden="true">&#9670;</span>
           <span>Model &amp; Dataset</span>
         </button>
         <button type="button" class="nav-item" data-page="settings">
-          <span class="nav-icon" aria-hidden="true">⚙</span>
+          <span class="nav-icon" aria-hidden="true">&#9881;</span>
           <span>Profile &amp; Theme</span>
         </button>
         <button type="button" class="nav-item" data-page="about">
-          <span class="nav-icon" aria-hidden="true">ⓘ</span>
+          <span class="nav-icon" aria-hidden="true">&#9432;</span>
           <span>Safety &amp; Info</span>
         </button>
       </nav>
@@ -374,7 +375,7 @@
     <div class="main-column">
       <header class="topbar">
         <div class="topbar-left">
-          <button id="mobile-menu-btn" type="button" class="btn btn-ghost btn-icon mobile-only" aria-label="Open navigation">☰</button>
+          <button id="mobile-menu-btn" type="button" class="btn btn-ghost btn-icon mobile-only" aria-label="Open navigation">â˜°</button>
           <div>
             <h1 id="page-title" class="page-title">Overview Dashboard</h1>
             <p id="page-subtitle" class="page-subtitle">Real-time hybrid screening metrics and system health</p>
@@ -389,8 +390,8 @@
           </div>
 
           <button id="header-theme-toggle" type="button" class="btn btn-outline btn-sm theme-toggle-btn" aria-label="Switch color theme">
-            <span class="theme-icon-sun" aria-hidden="true">☀</span>
-            <span class="theme-icon-moon" aria-hidden="true">☾</span>
+            <span class="theme-icon-sun" aria-hidden="true">&#9728;</span>
+            <span class="theme-icon-moon" aria-hidden="true">&#9790;</span>
             <span id="header-theme-label">Theme</span>
           </button>
 
@@ -448,7 +449,7 @@
               </article>
               <article class="kpi-card">
                 <div class="kpi-label">Latest Review Status</div>
-                <div id="pt-kpi-latest-status" class="kpi-value kpi-value-sm">—</div>
+                <div id="pt-kpi-latest-status" class="kpi-value kpi-value-sm">&#8212;</div>
                 <div class="kpi-foot">Updated live from Doctor Portal</div>
               </article>
             </div>
@@ -738,7 +739,7 @@
         <!-- PAGE 3: PREDICTION RESULTS & XAI -->
         <section id="page-results" class="page-section" hidden>
           <div id="results-empty-state" class="panel empty-state">
-            <div class="empty-icon" aria-hidden="true">◎</div>
+            <div class="empty-icon" aria-hidden="true">â—Ž</div>
             <h2>No Active Screening Result Yet</h2>
             <p>Run a screening case from the TB Screening Lab or select a past record from History to inspect its fuzzy vector and feature attributions.</p>
             <button type="button" class="btn btn-primary" data-nav="screening">Open TB Screening Lab</button>
@@ -761,7 +762,7 @@
                 <div class="results-actions">
                   <button id="export-json-btn" type="button" class="btn btn-outline btn-sm">⬇ Export JSON</button>
                   <button id="export-csv-btn" type="button" class="btn btn-outline btn-sm">⬇ Export CSV</button>
-                  <button id="print-report-btn" type="button" class="btn btn-outline btn-sm">⎙ Print Report</button>
+                  <button id="print-report-btn" type="button" class="btn btn-outline btn-sm">âŽ™ Print Report</button>
                   <button type="button" class="btn btn-primary btn-sm" data-nav="screening">New Screening</button>
                 </div>
               </div>
@@ -1034,17 +1035,17 @@
               </div>
               <div class="theme-cards-grid" role="radiogroup" aria-label="Color theme preference">
                 <button type="button" class="theme-choice-card" data-theme-choice="system">
-                  <span class="theme-preview theme-preview-system" aria-hidden="true">◐</span>
+                  <span class="theme-preview theme-preview-system" aria-hidden="true">â—</span>
                   <strong>System Default</strong>
                   <small id="system-theme-status">Follows OS setting</small>
                 </button>
                 <button type="button" class="theme-choice-card" data-theme-choice="light">
-                  <span class="theme-preview theme-preview-light" aria-hidden="true">☀</span>
+                  <span class="theme-preview theme-preview-light" aria-hidden="true">â˜€</span>
                   <strong>Light Mode</strong>
                   <small>High-clarity clinical daylight</small>
                 </button>
                 <button type="button" class="theme-choice-card" data-theme-choice="dark">
-                  <span class="theme-preview theme-preview-dark" aria-hidden="true">☾</span>
+                  <span class="theme-preview theme-preview-dark" aria-hidden="true">â˜¾</span>
                   <strong>Dark Mode</strong>
                   <small>Low-glare obsidian lab theme</small>
                 </button>
@@ -1242,3 +1243,5 @@
   <script src="/static/app.js?v=split-auth-v1" defer></script>
 </body>
 </html>
+
+

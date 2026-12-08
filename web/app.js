@@ -145,14 +145,21 @@
     const resolved = getResolvedTheme();
     const activeChoice = stored || "system";
 
+    document.documentElement.dataset.theme = resolved;
+
+    const themeMeta = document.querySelector('meta[name="color-scheme"]');
+    if (themeMeta) themeMeta.content = resolved;
+
     const labelEl = document.getElementById("header-theme-label");
     if (labelEl) {
       labelEl.textContent = resolved === "dark" ? "Dark" : "Light";
     }
+
     const sysStatus = document.getElementById("system-theme-status");
     if (sysStatus) {
       sysStatus.textContent = `Currently ${systemDarkQuery.matches ? "Dark" : "Light"}`;
     }
+
     document.querySelectorAll(".theme-choice-card").forEach((btn) => {
       btn.classList.toggle("is-selected", btn.dataset.themeChoice === activeChoice);
     });
@@ -162,7 +169,7 @@
   window.addEventListener("storage", (e) => {
     if (e.key === THEME_KEY) {
       const val = getStoredTheme();
-      document.querySelector('meta[name="color-scheme"]').content = val || "light dark";
+      document.querySelector('meta[name="color-scheme"]').content = getResolvedTheme();
       syncThemeUI();
     }
   });
@@ -308,7 +315,8 @@
     state.user = user;
     state.token = token;
     localStorage.setItem(TOKEN_KEY, token);
-    if (user.theme === "light" || user.theme === "dark") {
+    const locallySelectedTheme = getStoredTheme();
+    if (!locallySelectedTheme && (user.theme === "light" || user.theme === "dark")) {
       applyTheme(user.theme, false);
     }
     document.getElementById("auth-view").hidden = true;
@@ -449,7 +457,7 @@
   }
 
   function getPatientGuideAnswer(question) {
-    const text = question.toLowerCase().replace(/[’]/g, "'");
+    const text = question.toLowerCase().replace(/[â€™]/g, "'");
 
     if (/\b(?:can't|cannot|unable to|struggling to)\s+breathe\b|\b(?:difficulty|trouble)\s+breathing\b|\bsevere shortness of breath\b|\bnot breathing\b/.test(text)
       || /\bsevere chest pain\b/.test(text)
@@ -771,7 +779,7 @@
               <td>${esc(r.case_label)}</td>
               <td>${esc(r.inputs.cough_duration_weeks)}</td>
               <td><strong>${esc(r.score_percent)}%</strong></td>
-              <td><span class="badge ${r.prediction === 1 ? "badge-warn" : "badge-ok"}">${r.prediction === 1 ? "▲" : "●"} ${esc(r.class_label)}</span></td>
+              <td><span class="badge ${r.prediction === 1 ? "badge-warn" : "badge-ok"}">${r.prediction === 1 ? "▲" : "â—"} ${esc(r.class_label)}</span></td>
               <td><button type="button" class="btn btn-ghost btn-sm inspect-rec-btn" data-id="${esc(r.id)}">Inspect</button></td>
             </tr>
           `).join("")}
@@ -2129,3 +2137,4 @@
 
   document.addEventListener("DOMContentLoaded", init);
 })();
+
