@@ -18,7 +18,7 @@
   const PAGE_META = {
     overview: ["Overview Dashboard", "Real-time hybrid screening metrics and X-ray tracking"],
     screening: ["TB Screening Lab", "Symptom severity inputs and live fuzzy membership visualizer"],
-    "patient-guide": ["Patient Q&A Guide", "General TB information and help preparing for a healthcare visit"],
+    "patient-guide": ["Patient AI Assistant", "AI-powered answers about TB, your screening/X-ray reports, and this system"],
     results: ["Prediction & Explainability", "Score gauge, feature attribution waterfall, and exportable report"],
     xray: ["Chest X-Ray Upload & Tracking", "Upload chest X-rays for image processing and track doctor review"],
     "doctor-queue": ["Doctor X-Ray Review Queue", "Inspect patient X-ray uploads, opacity heatmaps, and submit clinical verdicts"],
@@ -43,6 +43,9 @@
     loginPortal: "user",
     registerPortal: "user",
     activePage: "overview",
+    aiChatHistory: [],
+    aiStatus: null,
+    aiSending: false,
   };
 
   // ---------- Utilities ----------
@@ -361,118 +364,379 @@
     document.getElementById("mobile-backdrop").hidden = true;
   }
 
-  function isAppointmentBookingQuestion(question) {
-    const text = question.toLowerCase();
-    return /\b(?:book|schedule|make|request|reserve|find|need|want)\b.{0,40}\b(?:appointment|doctor|clinician|visit)\b|\b(?:appointment|visit)\b.{0,30}\b(?:availability|available|book|schedule)\b/.test(text);
+  function appendInlineFormatting(parent, text) {
+    const pattern = /(\*\*[^*]+\*\*|`[^`]+`|\*[^*]+\*)/g;
+    let lastIndex = 0;
+    let match;
+    while ((match = pattern.exec(text)) !== null) {
+      if (match.index > lastIndex) {
+        parent.appendChild(document.createTextNode(text.slice(lastIndex, match.index)));
+      }
+      const token = match[0];
+      if (token.startsWith("**") && token.endsWith("**")) {
+        const strong = document.createElement("strong");
+        strong.textContent = token.slice(2, -2);
+        parent.appendChild(strong);
+      } else if (token.startsWith("`") && token.endsWith("`")) {
+        const code = document.createElement("code");
+        code.textContent = token.slice(1, -1);
+        parent.appendChild(code);
+      } else if (token.startsWith("*") && token.endsWith("*")) {
+        const em = document.createElement("em");
+        em.textContent = token.slice(1, -1);
+        parent.appendChild(em);
+      }
+      lastIndex = pattern.lastIndex;
+    }
+    if (lastIndex < text.length) {
+      parent.appendChild(document.createTextNode(text.slice(lastIndex)));
+    }
   }
 
-  function getPatientGuideAnswer(question) {
-    const text = question.toLowerCase().replace(/[’]/g, "'");
-
-    if (/\b(?:can't|cannot|unable to|struggling to)\s+breathe\b|\b(?:difficulty|trouble)\s+breathing\b|\bsevere shortness of breath\b|\bnot breathing\b/.test(text)
-      || /\bsevere chest pain\b/.test(text)
-      || /\b(?:cough(?:ing)? up|spitting up)\s+(?:a lot of|large amount of|large amounts of) blood\b/.test(text)
-      || /\b(?:fainting|passed out|unresponsive|unconscious)\b/.test(text)) {
-      return "This may be an emergency. Contact your local emergency services now or go to the nearest emergency department. Don't wait for an online response. I can't assess symptoms or determine how serious they are.";
+  function renderFormattedMessageBody(container, text) {
+    const blocks = String(text || "").trim().split(/\n{2,}/);
+    for (const block of blocks) {
+      const lines = block.split("\n").map((l) => l.trim()).filter(Boolean);
+      if (!lines.length) continue;
+      const isList = lines.every((l) => /^([•\-*]|\d+\.)\s+/.test(l));
+      if (isList) {
+        const ul = document.createElement("ul");
+        for (const line of lines) {
+          const li = document.createElement("li");
+          appendInlineFormatting(li, line.replace(/^([•\-*]|\d+\.)\s+/, ""));
+          ul.appendChild(li);
+        }
+        container.appendChild(ul);
+      } else {
+        const p = document.createElement("p");
+        lines.forEach((line, idx) => {
+          if (idx > 0) p.appendChild(document.createElement("br"));
+          appendInlineFormatting(p, line);
+        });
+        container.appendChild(p);
+      }
     }
-
-    if (/\b(?:cough(?:ing)? up|spitting up|blood in (?:my )?sputum)\b/.test(text)) {
-      return "Blood in sputum can have several causes and should be assessed promptly by a healthcare professional. If there is a large amount, it continues, or comes with trouble breathing, severe chest pain, or fainting, contact local emergency services. This guide can't assess the cause or severity.";
-    }
-
-    if (isAppointmentBookingQuestion(text)) {
-      return "I can show sample appointment options, but this prototype is not connected to a clinic or doctor. You can preview a demo booking below; it will not reserve a real slot or contact anyone. For a real appointment, contact your clinic directly.";
-    }
-
-    if (/\b(?:latent|active)\s+(?:tb|tuberculosis)\b/.test(text)) {
-      return "TB infection can be inactive (latent) or active disease. Latent TB infection usually causes no symptoms and is not contagious; active TB disease can cause illness and may spread when it affects the lungs or throat. Only a healthcare professional can determine which applies, using an evaluation and appropriate tests.";
-    }
-
-    if (/\b(?:spread|contagious|catch|transmit|airborne|infect(?:ion)?)\b/.test(text)) {
-      return "TB germs can spread through the air from a person with active TB disease in the lungs or throat, especially during close or prolonged indoor contact. TB is not usually spread by sharing food, drink, or household items. A clinician or local public-health service can advise about a specific exposure.";
-    }
-
-    if (/\b(?:tests?|diagnos(?:is|e|tic|ed)?|screen(?:ing|ed)?|x[\s-]?ray|sputum|skin test|blood test)\b/.test(text)) {
-      return "A clinician may use a TB blood test or skin test, a chest X-ray, and tests on sputum (mucus coughed up from the lungs). The exact evaluation depends on symptoms, exposure, and medical history. A blood or skin test alone cannot determine whether TB disease is active; discuss results with a healthcare professional.";
-    }
-
-    if (/\b(?:treat(?:ment|ed|ing)?|medication|medicine|antibiotic|cure|drug|therapy)\b/.test(text)) {
-      return "TB is treatable, but the right medicines and duration depend on the type of TB and test results. Treatment should be prescribed and monitored by a healthcare professional. Don't start, stop, or share TB medicines based on this guide.";
-    }
-
-    if (/\b(?:expos(?:ed|ure)|contact|someone with tb|person with tb|household)\b/.test(text)) {
-      return "If you've been around someone with active TB, contact a healthcare professional or local public-health service and tell them when and how you were exposed. They can advise whether testing is appropriate and when to do it; timing can depend on the exposure.";
-    }
-
-    if (/\b(?:symptoms?|signs?|cough|fever|night sweats?|weight loss|fatigue|tired|blood in sputum)\b/.test(text)) {
-      return "Possible TB symptoms can include a persistent cough, chest pain, coughing up sputum or blood, fever, night sweats, weight loss, or fatigue. These symptoms can also have many other causes, and some people with TB infection have no symptoms. A healthcare professional can assess your situation and decide whether testing is needed.";
-    }
-
-    if (/\b(?:doctor|clinician|appointment|visit|prepare|questions for)\b/.test(text)) {
-      return "For your visit, consider writing down when symptoms began, how they've changed, any TB exposure or travel, medicines you take, and questions you have. You could ask which tests are appropriate, when results will be ready, and what follow-up is needed. Share this information directly with your clinician.";
-    }
-
-    if (/\b(?:what is|define|meaning of|about)\b/.test(text) || /\b(?:tb|tuberculosis)\b/.test(text)) {
-      return "Tuberculosis (TB) is an infectious disease caused by bacteria. It most often affects the lungs, but can affect other parts of the body. TB infection may be inactive (latent) or active disease. A healthcare professional can explain what this means for an individual and whether testing is needed.";
-    }
-
-    return "I can help with general questions about TB symptoms, how TB spreads, testing, treatment, exposure, or preparing for a clinician visit. I can't assess personal symptoms or replace medical care. If your question is about your own health, contact a qualified healthcare professional.";
   }
 
-  function addPatientGuideMessage(label, message, className, includeBookingAction = false) {
+  function addPatientGuideMessage(label, message, className, options = {}) {
+    const { badgeText = "", subnote = "", includeBookingAction = false, finalReportText = "" } = options;
     const log = document.getElementById("guide-chat-log");
     const bubble = document.createElement("div");
     bubble.className = className;
+
+    const meta = document.createElement("div");
+    meta.className = "guide-message-meta";
     const heading = document.createElement("span");
     heading.className = "guide-message-label";
     heading.textContent = label;
-    const paragraph = document.createElement("p");
-    paragraph.textContent = message;
-    bubble.append(heading, paragraph);
-    if (includeBookingAction) {
-      const action = document.createElement("button");
-      action.type = "button";
-      action.className = "btn btn-outline btn-sm guide-booking-action";
-      action.textContent = "View demo appointment slots";
-      action.addEventListener("click", openDemoBookingPanel);
-      bubble.appendChild(action);
+    meta.appendChild(heading);
+
+    if (badgeText) {
+      const badge = document.createElement("span");
+      badge.className = "guide-message-badge";
+      badge.textContent = badgeText;
+      meta.appendChild(badge);
+    }
+    bubble.appendChild(meta);
+
+    const body = document.createElement("div");
+    body.className = "guide-message-body";
+    renderFormattedMessageBody(body, message);
+    bubble.appendChild(body);
+
+    if (subnote) {
+      const noteEl = document.createElement("div");
+      noteEl.className = "guide-message-subnote";
+      noteEl.textContent = subnote;
+      bubble.appendChild(noteEl);
+    }
+
+    if (finalReportText) {
+      const actionsRow = document.createElement("div");
+      actionsRow.className = "toolbar-row";
+      actionsRow.style.marginTop = "0.7rem";
+
+      const dlBtn = document.createElement("button");
+      dlBtn.type = "button";
+      dlBtn.className = "btn btn-outline btn-sm";
+      dlBtn.textContent = "↓ Download Final Report (.md)";
+      dlBtn.addEventListener("click", () => {
+        downloadFile("final_tb_report.md", finalReportText, "text/markdown");
+      });
+
+      const printBtn = document.createElement("button");
+      printBtn.type = "button";
+      printBtn.className = "btn btn-outline btn-sm";
+      printBtn.textContent = "⎙ Print Report";
+      printBtn.addEventListener("click", () => window.print());
+
+      actionsRow.append(dlBtn, printBtn);
+      bubble.appendChild(actionsRow);
     }
     log.appendChild(bubble);
     log.scrollTop = log.scrollHeight;
+    return bubble;
   }
 
-  function openDemoBookingPanel() {
-    const panel = document.getElementById("demo-booking-panel");
-    panel.hidden = false;
-    panel.scrollIntoView({ behavior: "smooth", block: "start" });
-    document.getElementById("demo-provider-select").focus({ preventScroll: true });
+  function renderPatientAISuggestions(suggestions) {
+    const wrap = document.getElementById("guide-suggestions");
+    if (!wrap) return;
+    const items = Array.isArray(suggestions) && suggestions.length
+      ? suggestions
+      : [
+          "How does this Hybrid TB AI system analyze symptoms and X-rays?",
+          "What tests do doctors use to confirm or rule out TB?",
+          "How can I prepare for my doctor appointment?",
+          "How does TB spread?",
+        ];
+    wrap.innerHTML = "";
+    for (const q of items) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "chip-btn guide-prompt";
+      btn.textContent = q;
+      btn.addEventListener("click", () => askPatientGuide(q));
+      wrap.appendChild(btn);
+    }
   }
 
-  function askPatientGuide(question) {
-    const cleanQuestion = question.trim();
-    if (!cleanQuestion) return;
-    addPatientGuideMessage("You", cleanQuestion, "guide-message is-user");
+  function renderPatientAIControls() {
+    const badge = document.getElementById("ai-mode-badge");
+    const privacyNote = document.getElementById("ai-privacy-note");
+    const scrSelect = document.getElementById("ai-screening-select");
+    const xraySelect = document.getElementById("ai-xray-select");
+
+    if (badge && state.aiStatus) {
+      const isGemini = state.aiStatus.gemini_configured;
+      badge.textContent = isGemini ? `Gemini AI · ${state.aiStatus.model}` : "Local Project AI";
+      badge.className = isGemini ? "pill-tag" : "pill-tag pill-muted";
+    }
+    if (privacyNote && state.aiStatus) {
+      privacyNote.textContent = state.aiStatus.gemini_configured
+        ? `Connected to Google Gemini (${state.aiStatus.model}) with non-PII project & report context. Do not enter names or personal identifiers.`
+        : "Using built-in Local Project AI (add GEMINI_API_KEY in .env to enable live Gemini responses). Do not enter names or personal identifiers.";
+    }
+    if (scrSelect) {
+      const prev = scrSelect.value;
+      scrSelect.innerHTML = `<option value="">Screening: Auto (${state.history.length ? state.history[0].id : "none"})</option><option value="__none__">Screening: Don't attach</option>`;
+      for (const s of state.history.slice(0, 20)) {
+        const opt = document.createElement("option");
+        opt.value = s.id;
+        opt.textContent = `${s.id} · ${s.case_label} (${s.score_percent}%)`;
+        scrSelect.appendChild(opt);
+      }
+      if (prev && [...scrSelect.options].some((o) => o.value === prev)) scrSelect.value = prev;
+    }
+    if (xraySelect) {
+      const prev = xraySelect.value;
+      xraySelect.innerHTML = `<option value="">X-Ray: Auto (${state.xrays.length ? state.xrays[0].id : "none"})</option><option value="__none__">X-Ray: Don't attach</option>`;
+      for (const x of state.xrays.slice(0, 20)) {
+        const opt = document.createElement("option");
+        opt.value = x.id;
+        opt.textContent = `${x.id} · ${x.case_label} (${x.combined_score_percent}%)`;
+        xraySelect.appendChild(opt);
+      }
+      if (prev && [...xraySelect.options].some((o) => o.value === prev)) xraySelect.value = prev;
+    }
+    if (state.aiStatus?.suggested_followups) {
+      renderPatientAISuggestions(state.aiStatus.suggested_followups);
+    }
+  }
+
+  function clearPatientAIChat() {
+    state.aiChatHistory = [];
+    const log = document.getElementById("guide-chat-log");
+    if (!log) return;
+    log.innerHTML = "";
     addPatientGuideMessage(
-      "Patient Guide",
-      getPatientGuideAnswer(cleanQuestion),
+      "PulmoFuzzy AI",
+      "Chat cleared. Ask about your provisional screening/X-ray pattern summary, educational TB treatment & testing overviews, or how this project works. Always check with a qualified doctor to confirm.",
       "guide-message",
-      isAppointmentBookingQuestion(cleanQuestion)
+      { badgeText: "Assistant" }
     );
+  }
+
+  async function askPatientGuide(question) {
+    const cleanQuestion = String(question || "").trim();
+    if (!cleanQuestion || state.aiSending) return;
+
+    const submitBtn = document.getElementById("patient-guide-submit");
+    const includeToggle = document.getElementById("ai-include-context");
+    const scrSelect = document.getElementById("ai-screening-select");
+    const xraySelect = document.getElementById("ai-xray-select");
+
+    const includeContext = includeToggle ? includeToggle.checked : true;
+    const rawScr = scrSelect ? scrSelect.value : "";
+    const rawXray = xraySelect ? xraySelect.value : "";
+    const screeningId = rawScr && rawScr !== "__none__" ? rawScr : null;
+    const xrayId = rawXray && rawXray !== "__none__" ? rawXray : null;
+    const effectiveInclude = includeContext && !(rawScr === "__none__" && rawXray === "__none__");
+
+    addPatientGuideMessage("You", cleanQuestion, "guide-message is-user");
+    const loadingBubble = addPatientGuideMessage(
+      "PulmoFuzzy AI",
+      "Analyzing project & report context...",
+      "guide-message is-loading",
+      { badgeText: "Thinking" }
+    );
+
+    state.aiSending = true;
+    if (submitBtn) submitBtn.disabled = true;
+
+    try {
+      const res = await api("/api/patient-ai/chat", {
+        method: "POST",
+        json: {
+          question: cleanQuestion,
+          history: state.aiChatHistory.slice(-10),
+          screening_id: rawScr === "__none__" ? "__none__" : screeningId,
+          xray_id: rawXray === "__none__" ? "__none__" : xrayId,
+          include_patient_context: effectiveInclude,
+        },
+      });
+      loadingBubble.remove();
+
+      const badgeLabel =
+        res.mode === "gemini"
+          ? `Gemini AI · ${res.model}`
+          : res.mode === "emergency"
+          ? "Urgent Safety Notice"
+          : "Local Project AI";
+      const extraClass = res.mode === "emergency" ? "guide-message is-emergency" : "guide-message";
+      const subnoteParts = [];
+      if (res.context_used?.screening_id || res.context_used?.xray_id) {
+        const refs = [res.context_used.screening_id, res.context_used.xray_id].filter(Boolean);
+        subnoteParts.push(`Context used: ${refs.join(" + ")}`);
+      }
+      if (res.fallback_reason && res.mode === "local_fallback") {
+        subnoteParts.push(res.fallback_reason);
+      }
+      if (res.mode !== "emergency") {
+        subnoteParts.push("Educational guidance only — check with a qualified doctor to confirm.");
+      }
+
+      addPatientGuideMessage("PulmoFuzzy AI", res.answer, extraClass, {
+        badgeText: badgeLabel,
+        subnote: subnoteParts.join(" · "),
+        includeBookingAction: Boolean(res.show_booking_action),
+      });
+
+      state.aiChatHistory.push({ role: "user", content: cleanQuestion });
+      state.aiChatHistory.push({ role: "assistant", content: res.answer });
+      if (res.suggested_followups) {
+        renderPatientAISuggestions(res.suggested_followups);
+      }
+    } catch (err) {
+      loadingBubble.remove();
+      addPatientGuideMessage(
+        "PulmoFuzzy AI",
+        `Sorry, I couldn't process that right now (${err.message}). Please try again.`,
+        "guide-message",
+        { badgeText: "Error" }
+      );
+      showToast(err.message, "error");
+    } finally {
+      state.aiSending = false;
+      if (submitBtn) submitBtn.disabled = false;
+    }
+  }
+
+  async function generateFinalCombinedReport() {
+    if (state.aiSending) return;
+    const reportBtn = document.getElementById("ai-final-report-btn");
+    const submitBtn = document.getElementById("patient-guide-submit");
+    const scrSelect = document.getElementById("ai-screening-select");
+    const xraySelect = document.getElementById("ai-xray-select");
+
+    const rawScr = scrSelect ? scrSelect.value : "";
+    const rawXray = xraySelect ? xraySelect.value : "";
+    const screeningId = rawScr && rawScr !== "__none__" ? rawScr : null;
+    const xrayId = rawXray && rawXray !== "__none__" ? rawXray : null;
+
+    addPatientGuideMessage("You", "Generate a final combined report for my screening, X-ray, and doctor review.", "guide-message is-user");
+    const loadingBubble = addPatientGuideMessage(
+      "PulmoFuzzy AI",
+      "Compiling final combined report...",
+      "guide-message is-loading",
+      { badgeText: "Generating" }
+    );
+
+    state.aiSending = true;
+    if (reportBtn) reportBtn.disabled = true;
+    if (submitBtn) submitBtn.disabled = true;
+
+    try {
+      const res = await api("/api/patient-ai/final-report", {
+        method: "POST",
+        json: {
+          screening_id: rawScr === "__none__" ? "__none__" : screeningId,
+          xray_id: rawXray === "__none__" ? "__none__" : xrayId,
+        },
+      });
+      loadingBubble.remove();
+
+      const badgeLabel = res.mode === "gemini" ? `Final Report · ${res.model}` : "Final Report · Local AI";
+      const refs = [res.context_used?.screening_id, res.context_used?.xray_id].filter(Boolean);
+      const subnoteParts = [];
+      if (refs.length) subnoteParts.push(`Included records: ${refs.join(" + ")}`);
+      if (res.fallback_reason && res.mode === "local_fallback") subnoteParts.push(res.fallback_reason);
+      subnoteParts.push("Educational guidance only — check with a qualified doctor to confirm.");
+
+      addPatientGuideMessage("PulmoFuzzy AI", res.report, "guide-message", {
+        badgeText: badgeLabel,
+        subnote: subnoteParts.join(" · "),
+        finalReportText: res.report,
+      });
+      state.aiChatHistory.push({ role: "user", content: "Generate final combined report" });
+      state.aiChatHistory.push({ role: "assistant", content: res.report });
+    } catch (err) {
+      loadingBubble.remove();
+      addPatientGuideMessage(
+        "PulmoFuzzy AI",
+        `Could not generate the final report (${err.message}). Please try again.`,
+        "guide-message",
+        { badgeText: "Error" }
+      );
+      showToast(err.message, "error");
+    } finally {
+      state.aiSending = false;
+      if (reportBtn) reportBtn.disabled = false;
+      if (submitBtn) submitBtn.disabled = false;
+    }
+  }
+
+  function openPatientAIWithContext({ screeningId = null, xrayId = null, prompt = "" } = {}) {
+    const includeToggle = document.getElementById("ai-include-context");
+    const scrSelect = document.getElementById("ai-screening-select");
+    const xraySelect = document.getElementById("ai-xray-select");
+    if (includeToggle) includeToggle.checked = true;
+    if (scrSelect && screeningId && [...scrSelect.options].some((o) => o.value === screeningId)) {
+      scrSelect.value = screeningId;
+    }
+    if (xraySelect && xrayId && [...xraySelect.options].some((o) => o.value === xrayId)) {
+      xraySelect.value = xrayId;
+    }
+    navigateTo("patient-guide");
+    if (prompt) {
+      askPatientGuide(prompt);
+    }
   }
 
   // ---------- Data Loading ----------
   async function refreshAllWorkspaceData() {
     try {
-      const [sysData, histData, sampleData, xrayData] = await Promise.all([
+      const [sysData, histData, sampleData, xrayData, aiStatusData] = await Promise.all([
         api("/api/system/status"),
         api("/api/history"),
         api("/api/samples"),
         api("/api/xray/submissions"),
+        api("/api/patient-ai/status").catch(() => null),
       ]);
       state.system = sysData;
       state.history = histData.items || [];
       state.presets = sampleData.presets || [];
       state.xrays = xrayData.items || [];
+      if (aiStatusData) state.aiStatus = aiStatusData;
 
       if (!state.currentResult && state.history.length > 0) {
         state.currentResult = state.history[0];
@@ -492,6 +756,7 @@
       renderLatestXrayResult();
       renderXrayTrackerTable();
       renderDoctorQueue();
+      renderPatientAIControls();
     } catch (err) {
       showToast(err.message, "error");
     }
@@ -501,9 +766,9 @@
     if (!state.system) return;
     const pill = document.getElementById("engine-status-pill");
     const text = document.getElementById("engine-status-text");
-    const isDemo = state.system.engine_mode !== "random_forest";
-    pill.classList.toggle("is-demo", isDemo);
-    text.textContent = isDemo ? "Fuzzy Demo Engine" : "Random Forest + SHAP";
+    const isRF = state.system.engine_mode === "random_forest";
+    pill.classList.toggle("is-demo", false);
+    text.textContent = isRF ? "Random Forest + SHAP" : "Fuzzy Rule Engine";
     document.getElementById("nav-history-count").textContent = String(state.history.length);
     document.getElementById("nav-xray-count").textContent = String(state.xrays.length);
     const pendingCount = state.xrays.filter((x) => x.status === "pending_review").length;
@@ -586,10 +851,10 @@
     document.getElementById("kpi-flagged").textContent = String(tbCount);
 
     const isRF = state.system.engine_mode === "random_forest";
-    document.getElementById("kpi-engine").textContent = isRF ? "Random Forest" : "Fuzzy Demo";
+    document.getElementById("kpi-engine").textContent = isRF ? "Random Forest" : "Fuzzy Engine";
     document.getElementById("kpi-engine-sub").textContent = isRF
-      ? "Trained RF artifact + fuzzy features"
-      : "Interactive fuzzy rule mode (no RF trained)";
+      ? "Trained RF + SHAP active"
+      : "Fuzzy symptom scoring active";
 
     const isDoctor = state.user?.account_type === "doctor";
     const pending = state.xrays.filter((x) => x.status === "pending_review").length;
@@ -1050,7 +1315,7 @@
       {
         nav: "patient-guide",
         dot: "is-green",
-        title: "Patient Q&A",
+        title: "Patient AI",
         svg: `<svg viewBox="0 0 64 64" width="60" height="60" fill="none"><circle cx="32" cy="32" r="24" fill="rgba(34,197,94,0.16)" stroke="#4ade80" stroke-width="1.6"/><path d="M22 25h20M22 33h14M22 41h9" stroke="#86efac" stroke-width="2.6" stroke-linecap="round"/></svg>`,
       },
     ];
@@ -1095,7 +1360,7 @@
         <div class="sys-status-item">
           <span class="status-dot" style="background:var(--ok);"></span>
           <div>
-            <strong>${isRF ? "Random Forest + SHAP" : "Fuzzy Demo Engine"}</strong>
+            <strong>${isRF ? "Random Forest + SHAP" : "Fuzzy Rule Engine"}</strong>
             <small>Operational</small>
           </div>
         </div>
@@ -1374,7 +1639,7 @@
     document.getElementById("result-gauge-svg").innerHTML = renderGaugeSVG(rec.score_percent, isTB);
     document.getElementById("result-id-badge").textContent = rec.id;
     document.getElementById("result-engine-badge").textContent =
-      rec.engine_mode === "random_forest" ? "Random Forest + SHAP" : "Fuzzy Research Demo";
+      rec.engine_mode === "random_forest" ? "Random Forest + SHAP" : "Fuzzy Rule Engine";
     document.getElementById("result-time-label").textContent = formatTime(rec.timestamp);
     document.getElementById("result-case-title").textContent = rec.case_label;
 
@@ -1532,7 +1797,19 @@
         </div>
       </div>
       ${renderXrayMetricsHTML(sub)}
+      <div class="form-actions" style="margin-top:0.85rem;">
+        <button id="ask-ai-latest-xray-btn" type="button" class="btn btn-outline btn-sm">✦ Ask AI About This X-Ray</button>
+      </div>
     `;
+    const askBtn = document.getElementById("ask-ai-latest-xray-btn");
+    if (askBtn) {
+      askBtn.addEventListener("click", () => {
+        openPatientAIWithContext({
+          xrayId: sub.id,
+          prompt: `Explain my uploaded X-ray ${sub.id} (${sub.case_label}) and what the scores mean.`,
+        });
+      });
+    }
   }
 
   function renderXrayTrackerTable() {
@@ -1778,7 +2055,7 @@
               <td>${esc(item.case_label)}</td>
               <td><strong>${item.score_percent}%</strong></td>
               <td><span class="badge ${item.prediction === 1 ? "badge-warn" : "badge-ok"}">${esc(item.class_label)}</span></td>
-              <td><span class="muted-text small-text">${item.engine_mode === "random_forest" ? "Random Forest" : "Fuzzy Demo"}</span></td>
+              <td><span class="muted-text small-text">${item.engine_mode === "random_forest" ? "Random Forest" : "Fuzzy Engine"}</span></td>
               <td>
                 <div class="toolbar-row">
                   <button type="button" class="btn btn-outline btn-sm hist-open-btn" data-id="${esc(item.id)}">Open</button>
@@ -1862,7 +2139,7 @@
     const metricsBody = document.getElementById("model-metrics-body");
     const meta = state.system.metadata;
     if (!meta || !meta.metrics) {
-      metricsBody.innerHTML = `<p class="muted-text">No trained Random Forest metrics found yet. Upload a verified dataset with <code>tb_label</code> (0/1) and click <strong>Train Random Forest</strong> (requires scikit-learn &amp; joblib), or use the Fuzzy Demo Engine immediately.</p>`;
+      metricsBody.innerHTML = `<p class="muted-text">No trained Random Forest model uploaded yet. Upload a verified CSV with <code>tb_label</code> (0/1) and click <strong>Train Random Forest</strong>. Fuzzy Rule Engine scoring is currently active.</p>`;
     } else {
       const m = meta.metrics;
       const cm = m.confusion_matrix || [[0, 0], [0, 0]];
@@ -2039,33 +2316,27 @@
       });
     }
 
-    document.getElementById("patient-guide-form").addEventListener("submit", (e) => {
+    const guideForm = document.getElementById("patient-guide-form");
+    const guideInput = document.getElementById("patient-guide-question");
+    guideForm.addEventListener("submit", (e) => {
       e.preventDefault();
-      const input = document.getElementById("patient-guide-question");
-      const question = input.value.trim();
+      const question = guideInput.value.trim();
       if (!question) return;
       askPatientGuide(question);
-      input.value = "";
-      input.focus();
+      guideInput.value = "";
+      guideInput.focus();
     });
+    guideInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        guideForm.requestSubmit();
+      }
+    });
+    document.getElementById("ai-final-report-btn").addEventListener("click", generateFinalCombinedReport);
+    document.getElementById("ai-clear-chat-btn").addEventListener("click", clearPatientAIChat);
     document.querySelectorAll(".guide-prompt").forEach((btn) => {
       btn.addEventListener("click", () => askPatientGuide(btn.dataset.question));
     });
-    document.getElementById("show-demo-booking-btn").addEventListener("click", openDemoBookingPanel);
-    document.getElementById("hide-demo-booking-btn").addEventListener("click", () => {
-      document.getElementById("demo-booking-panel").hidden = true;
-      document.getElementById("demo-booking-status").hidden = true;
-    });
-    document.getElementById("demo-booking-form").addEventListener("submit", (e) => {
-      e.preventDefault();
-      const provider = document.getElementById("demo-provider-select").selectedOptions[0].textContent;
-      const format = document.getElementById("demo-visit-select").selectedOptions[0].textContent;
-      const slot = document.getElementById("demo-slot-select").selectedOptions[0].textContent;
-      const status = document.getElementById("demo-booking-status");
-      status.textContent = `Demo preview: ${provider}; ${format}; ${slot}. No real appointment was booked, no doctor was contacted, and nothing was sent or saved.`;
-      status.hidden = false;
-    });
-
     document.getElementById("mobile-menu-btn").addEventListener("click", openMobileDrawer);
     document.getElementById("sidebar-close-btn").addEventListener("click", closeMobileDrawer);
     document.getElementById("mobile-backdrop").addEventListener("click", closeMobileDrawer);
@@ -2107,6 +2378,7 @@
         renderSystemBadges();
         renderOverview();
         renderHistoryTable();
+        renderPatientAIControls();
         showToast(`Screening ${res.result.id} complete (${res.result.score_percent}%)`, "success");
         navigateTo("results");
       } catch (err) {
@@ -2115,6 +2387,14 @@
       } finally {
         btn.disabled = false;
       }
+    });
+
+    document.getElementById("ask-ai-result-btn").addEventListener("click", () => {
+      if (!state.currentResult) return;
+      openPatientAIWithContext({
+        screeningId: state.currentResult.id,
+        prompt: `Explain my symptom screening ${state.currentResult.id} (${state.currentResult.case_label}) and what the score and risk drivers mean.`,
+      });
     });
 
     document.getElementById("export-json-btn").addEventListener("click", () => {
@@ -2200,6 +2480,7 @@
         renderLatestXrayResult();
         renderXrayTrackerTable();
         renderDoctorQueue();
+        renderPatientAIControls();
         showToast(`X-ray ${res.submission.id} processed & sent to Doctor Queue`, "success");
       } catch (err) {
         errBox.textContent = err.message;

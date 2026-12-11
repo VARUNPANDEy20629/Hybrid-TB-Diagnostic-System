@@ -1,6 +1,6 @@
 import json
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 
 from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Query, Request, UploadFile
 from fastapi.responses import FileResponse, PlainTextResponse
@@ -17,6 +17,7 @@ from src.auth_service import (
     register_user,
     update_user_profile,
 )
+from src.patient_ai import ask_patient_ai, generate_final_patient_report, get_patient_ai_status
 from src.web_service import (
     XRAY_STATUS_LABELS,
     clear_screening_history,
@@ -40,8 +41,8 @@ from src.web_service import (
 WEB_DIR = PROJECT_ROOT / "web"
 
 app = FastAPI(
-    title="Hybrid TB Diagnostic Research Interface",
-    description="Fuzzy Symptom Representation + Random Forest + Explainable AI Research Prototype",
+    title="PulmoFuzzy AI · Hybrid TB Screening System",
+    description="Fuzzy Symptom Scoring + Random Forest + SHAP + Chest X-Ray & Patient AI",
     version="2.0.0",
 )
 
@@ -98,6 +99,24 @@ class XRayReviewRequest(BaseModel):
     status: str
     clinical_notes: str = ""
     recommendation: str = ""
+
+
+class ChatTurn(BaseModel):
+    role: str = Field(pattern="^(user|assistant)$")
+    content: str = Field(max_length=4000)
+
+
+class PatientAIChatRequest(BaseModel):
+    question: str = Field(min_length=1, max_length=1500)
+    history: List[ChatTurn] = Field(default_factory=list)
+    screening_id: Optional[str] = None
+    xray_id: Optional[str] = None
+    include_patient_context: bool = True
+
+
+class FinalReportRequest(BaseModel):
+    screening_id: Optional[str] = None
+    xray_id: Optional[str] = None
 
 
 def _extract_token(authorization: Optional[str]) -> Optional[str]:
@@ -426,6 +445,60 @@ def api_train_model(user: Dict[str, Any] = Depends(require_user)) -> Dict[str, A
         return {"metadata": metadata}
     except Exception as exc:
         raise HTTPException(status_code=400, detail=str(exc))
+
+
+@app.get("/api/patient-ai/status")
+def api_patient_ai_status(user: Dict[str, Any] = Depends(require_user)) -> Dict[str, Any]:
+    return get_patient_ai_status(
+        user_email=user["email"],
+        account_type=user.get("account_type", "user"),
+    )
+
+
+@app.post("/api/patient-ai/chat")
+def api_patient_ai_chat(
+    payload: PatientAIChatRequest,
+    user: Dict[str, Any] = Depends(require_user),
+) -> Dict[str, Any]:
+    try:
+        result = ask_patient_ai(
+            question=payload.question,
+            user_email=user["email"],
+            account_type=user.get("account_type", "user"),
+            history=[turn.model_dump() for turn in payload.history],
+            screening_id=payload.screening_id,
+            xray_id=payload.xray_id,
+            include_patient_context=payload.include_patient_context,
+        )
+        log_audit(
+            user["email"],
+            "Patient AI Question",
+            f"Answered via {result['mode']} ({result['model']})",
+            category="patient_ai",
+        )
+        return result
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@app.post("/api/patient-ai/final-report")
+def api_patient_ai_final_report(
+    payload: FinalReportRequest,
+    user: Dict[str, Any] = Depends(require_user),
+) -> Dict[str, Any]:
+    result = generate_final_patient_report(
+        user_email=user["email"],
+        account_type=user.get("account_type", "user"),
+        screening_id=payload.screening_id,
+        xray_id=payload.xray_id,
+    )
+    log_audit(
+        user["email"],
+        "Generate Final AI Report",
+        f"Generated via {result['mode']} ({result['model']})",
+        category="patient_ai",
+    )
+    return result
 
 
 if WEB_DIR.exists():

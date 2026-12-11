@@ -136,7 +136,7 @@ def get_system_status() -> Dict[str, Any]:
         "engine_label": (
             "Random Forest + Fuzzy Features"
             if can_run_rf
-            else "Fuzzy Membership Demo Engine (No RF Artifact Trained)"
+            else "Fuzzy Rule Engine"
         ),
         "model_exists": model_exists,
         "can_run_rf": can_run_rf,
@@ -338,7 +338,7 @@ def run_screening(
         "id": f"SCR-{secrets.token_hex(4).upper()}",
         "timestamp": int(time.time()),
         "user_email": user_email,
-        "case_label": case_label.strip() or "Research Screening Case",
+        "case_label": case_label.strip() or "Screening Case",
         "notes": notes.strip(),
         "inputs": clean_row,
         "fuzzy_profile": fuzzy_profile,
@@ -353,8 +353,8 @@ def run_screening(
         "explanation_method": inference["explanation_method"],
         "engine_mode": engine_mode,
         "disclaimer": (
-            "Research prototype output only — NOT a medical diagnosis. "
-            "Consult a qualified healthcare professional for clinical TB evaluation."
+            "Screening indicator only — NOT a medical diagnosis. "
+            "Consult a qualified doctor to confirm with clinical and laboratory evaluation."
         ),
     }
 
@@ -538,7 +538,7 @@ def submit_xray_screening(
             }
         ],
         "disclaimer": (
-            "Research prototype image-processing output only — NOT a radiological or medical diagnosis. "
+            "Image-processing indicator only — NOT a radiological or medical diagnosis. "
             "Must be reviewed by a qualified doctor alongside clinical and laboratory testing."
         ),
     }

@@ -12,7 +12,7 @@
       }
     } catch (_) {}
   </script>
-  <title>PulmoFuzzy AI · Hybrid TB Research Interface</title>
+  <title>PulmoFuzzy AI · Hybrid TB Screening System</title>
   <link rel="stylesheet" href="/static/styles.css?v=pulmo-lumina-5">
 </head>
 <body>
@@ -46,23 +46,23 @@
       </div>
 
       <div class="auth-hero-content">
-        <span class="pill-tag">Research Prototype · v2.0</span>
-        <h1>Hybrid TB Diagnostic Research Platform</h1>
+        <span class="pill-tag">PulmoFuzzy AI · v2.0</span>
+        <h1>Hybrid TB Screening &amp; X-Ray Platform</h1>
         <p class="hero-subtitle">
-          An explainable pulmonary modeling workspace combining triangular fuzzy membership representations,
-          chest X-ray lung-zone analysis, and Random Forest attribution.
+          An explainable pulmonary screening platform combining fuzzy symptom scoring,
+          chest X-ray lung-zone analysis, Random Forest attribution, and Patient AI.
         </p>
 
         <div class="architecture-mini-grid">
           <article class="mini-feature-card">
             <div class="mini-step">01 · FUZZY</div>
             <h2>Fuzzy Membership Engine</h2>
-            <p>Transforms discrete 0–3 symptom severities into continuous Low, Medium, and High membership degrees.</p>
+            <p>Transforms 0–3 symptom severities into continuous Low, Medium, and High membership degrees.</p>
           </article>
           <article class="mini-feature-card">
             <div class="mini-step">02 · XAI</div>
-            <h2>Random Forest + Fallback</h2>
-            <p>Runs your trained Random Forest model with SHAP, or an interactive Fuzzy Demo Engine out of the box.</p>
+            <h2>Random Forest + SHAP</h2>
+            <p>Evaluates symptom patterns with transparent feature attribution and fuzzy rule scoring.</p>
           </article>
           <article class="mini-feature-card">
             <div class="mini-step">03 · IMAGING</div>
@@ -80,8 +80,8 @@
           </svg>
         </span>
         <div>
-          <strong>Educational &amp; Research Use Only:</strong> Not a medical diagnosis or clinical decision tool.
-          Symptoms alone cannot confirm or exclude tuberculosis.
+          <strong>Medical Confirmation Notice:</strong> Screening indicators and AI guidance are for support only —
+          always consult a qualified doctor and laboratory tests to confirm.
         </div>
       </div>
     </div>
@@ -133,7 +133,7 @@
           </form>
 
           <div class="demo-accounts-box">
-            <div class="demo-accounts-title">Quick Demo Credentials (One-Click Fill)</div>
+            <div class="demo-accounts-title">Quick Sign-In Accounts</div>
             <div id="demo-account-buttons" class="demo-account-grid"></div>
           </div>
         </div>
@@ -213,7 +213,7 @@
           </span>
           <div>
             <div class="brand-name">PULMOFUZZY</div>
-            <div class="brand-sub">TB Research Suite</div>
+            <div class="brand-sub">TB Screening Suite</div>
           </div>
         </div>
         <button id="sidebar-close-btn" type="button" class="btn btn-ghost btn-icon mobile-only" aria-label="Close navigation">✕</button>
@@ -243,7 +243,7 @@
               <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h7A2.5 2.5 0 0 1 16 5.5v6A2.5 2.5 0 0 1 13.5 14H8l-4 3v-3.5"/>
             </svg>
           </span>
-          <span>Patient Q&amp;A Guide</span>
+          <span>Patient AI Assistant</span>
         </button>
         <button type="button" class="nav-item" data-page="results">
           <span class="nav-icon" aria-hidden="true">
@@ -374,13 +374,13 @@
         </div>
       </header>
 
-      <!-- Persistent Concise Medical Safety Banner -->
+      <!-- Concise Clinical Confirmation Notice -->
       <div class="clinical-ribbon" role="note">
-        <span class="ribbon-badge">⚠ Research Prototype</span>
+        <span class="ribbon-badge">Clinical Notice</span>
         <span class="ribbon-text">
-          Not a clinical diagnostic device. Outputs represent dataset/fuzzy patterns only — consult a qualified clinician for TB testing.
+          AI &amp; screening outputs are supportive indicators only — always confirm with a qualified doctor and clinical TB tests.
         </span>
-        <button type="button" class="link-btn" data-nav="about">Read safety protocol →</button>
+        <button type="button" class="link-btn" data-nav="about">Safety info →</button>
       </div>
 
       <main id="main-content" class="main-content">
@@ -424,8 +424,8 @@
               </div>
               <div class="kpi-meta">
                 <div class="kpi-label">Inference Engine</div>
-                <div id="kpi-engine" class="kpi-value kpi-value-sm">Fuzzy Demo</div>
-                <div id="kpi-engine-sub" class="kpi-foot">25 fuzzy + raw features active</div>
+                <div id="kpi-engine" class="kpi-value kpi-value-sm">Fuzzy Engine</div>
+                <div id="kpi-engine-sub" class="kpi-foot">25 fuzzy + clinical features active</div>
               </div>
             </article>
 
@@ -601,8 +601,8 @@
                 </fieldset>
 
                 <div class="form-field">
-                  <label for="case-notes">Research Notes (Optional)</label>
-                  <textarea id="case-notes" name="notes" rows="2" placeholder="Optional non-identifying research observation..."></textarea>
+                  <label for="case-notes">Clinical Notes (Optional)</label>
+                  <textarea id="case-notes" name="notes" rows="2" placeholder="Optional symptom observation or notes..."></textarea>
                 </div>
 
                 <div id="screening-error" class="form-error" role="alert" hidden></div>
@@ -637,83 +637,61 @@
           </div>
         </section>
 
-        <!-- PATIENT Q&A GUIDE -->
+        <!-- PATIENT AI ASSISTANT -->
         <section id="page-patient-guide" class="page-section" hidden>
           <article class="panel guide-intro">
             <div class="guide-avatar" aria-hidden="true">✦</div>
             <div>
-              <h2>Patient Q&amp;A Guide</h2>
-              <p class="panel-desc">Ask general questions about TB, testing, or preparing for a healthcare visit.</p>
+              <h2>Patient AI Assistant</h2>
+              <p class="panel-desc">Ask AI about TB, your screening scores, uploaded X-ray reports, or generate a final combined report.</p>
             </div>
-            <button id="show-demo-booking-btn" type="button" class="btn btn-outline btn-sm">View demo appointment slots</button>
-            <span class="pill-tag pill-muted">Educational guide</span>
-          </article>
-
-          <article id="demo-booking-panel" class="panel guide-booking-panel" hidden>
-            <div class="panel-header">
-              <div>
-                <h2>Demo Appointment Booking</h2>
-                <p class="panel-desc">Explore a sample booking flow with fictional providers and slots.</p>
-              </div>
-              <button id="hide-demo-booking-btn" type="button" class="btn btn-ghost btn-sm">Close</button>
-            </div>
-            <div class="guide-booking-notice" role="note">
-              <strong>Prototype only:</strong> No clinic or doctor is connected. These sample slots are not real availability.
-              Previewing a booking will not reserve an appointment or send information. For a real visit, contact your clinic directly.
-            </div>
-            <form id="demo-booking-form" class="stack-form">
-              <div class="form-row-2">
-                <div class="form-field">
-                  <label for="demo-provider-select">Sample provider</label>
-                  <select id="demo-provider-select">
-                    <option value="pulmonary">Demo pulmonary clinician</option>
-                    <option value="primary-care">Demo primary-care clinician</option>
-                  </select>
-                </div>
-                <div class="form-field">
-                  <label for="demo-visit-select">Visit format</label>
-                  <select id="demo-visit-select">
-                    <option value="in-person">In person (sample)</option>
-                    <option value="video">Video visit (sample)</option>
-                  </select>
-                </div>
-              </div>
-              <div class="form-field">
-                <label for="demo-slot-select">Sample time slot</label>
-                <select id="demo-slot-select">
-                  <option value="morning">Weekday morning · sample only</option>
-                  <option value="afternoon">Weekday afternoon · sample only</option>
-                  <option value="evening">Weekday evening · sample only</option>
-                </select>
-              </div>
-              <div class="form-actions">
-                <button type="submit" class="btn btn-primary">Preview demo booking</button>
-              </div>
-            </form>
-            <p id="demo-booking-status" class="guide-booking-status" role="status" aria-live="polite" hidden></p>
+            <span id="ai-mode-badge" class="pill-tag pill-muted">AI Ready</span>
           </article>
 
           <article class="panel guide-panel">
-            <div id="guide-chat-log" class="guide-chat-log" role="log" aria-label="Conversation with the patient guide" aria-live="polite" aria-relevant="additions">
-              <div class="guide-message">
-                <span class="guide-message-label">Patient Guide</span>
-                <p>Hello. I can share general information about tuberculosis and help you prepare questions for a healthcare professional. I can't diagnose symptoms or recommend treatment. What would you like to know?</p>
+            <div class="guide-controls-bar">
+              <label class="checkbox-row guide-context-toggle">
+                <input id="ai-include-context" type="checkbox" checked>
+                <span>Include my screening &amp; X-ray report context</span>
+              </label>
+              <div class="guide-context-selects">
+                <select id="ai-screening-select" aria-label="Select screening report for AI context">
+                  <option value="">Screening: Auto (latest)</option>
+                </select>
+                <select id="ai-xray-select" aria-label="Select X-ray report for AI context">
+                  <option value="">X-Ray: Auto (latest)</option>
+                </select>
+                <button id="ai-final-report-btn" type="button" class="btn btn-outline btn-sm">✦ Final Combined Report</button>
+                <button id="ai-clear-chat-btn" type="button" class="btn btn-ghost btn-sm">Clear chat</button>
               </div>
             </div>
 
-            <div class="guide-suggestions" aria-label="Suggested questions">
-              <button type="button" class="chip-btn guide-prompt" data-question="How does TB spread?">How does TB spread?</button>
-              <button type="button" class="chip-btn guide-prompt" data-question="What tests might a clinician use for TB?">What tests might a clinician use?</button>
-              <button type="button" class="chip-btn guide-prompt" data-question="How can I prepare for a doctor's appointment?">Prepare for an appointment</button>
-              <button type="button" class="chip-btn guide-prompt" data-question="What are common TB symptoms?">Common TB symptoms</button>
+            <div id="guide-chat-log" class="guide-chat-log" role="log" aria-label="Conversation with the Patient AI Assistant" aria-live="polite" aria-relevant="additions">
+              <div class="guide-message">
+                <div class="guide-message-meta">
+                  <span class="guide-message-label">PulmoFuzzy AI</span>
+                  <span class="guide-message-badge">Assistant</span>
+                </div>
+                <div class="guide-message-body">
+                  <p>Hello! I can provide a provisional pattern summary of your screening &amp; X-ray reports, explain how our Fuzzy + Random Forest + X-Ray system works, and share educational overviews of TB testing and standard treatment concepts.</p>
+                  <p><strong>Note:</strong> All AI outputs are educational only—always check with a qualified doctor to confirm any diagnosis, testing, or treatment. What would you like to ask?</p>
+                </div>
+              </div>
+            </div>
+
+            <div id="guide-suggestions" class="guide-suggestions" aria-label="Suggested questions">
+              <button type="button" class="chip-btn guide-prompt" data-question="Explain my latest X-ray report and what the scores mean">Explain my X-ray report</button>
+              <button type="button" class="chip-btn guide-prompt" data-question="Explain my symptom screening score and top risk drivers">Explain my screening score</button>
+              <button type="button" class="chip-btn guide-prompt" data-question="How does this Hybrid TB AI system analyze symptoms and X-rays?">How this project works</button>
+              <button type="button" class="chip-btn guide-prompt" data-question="How does TB spread and what tests confirm it?">TB spread &amp; tests</button>
             </div>
 
             <form id="patient-guide-form" class="guide-compose">
-              <label class="sr-only" for="patient-guide-question">Your general health question</label>
-              <textarea id="patient-guide-question" rows="2" maxlength="500" placeholder="Type a general question (up to 500 characters)..." required></textarea>
-              <button id="patient-guide-submit" type="submit" class="btn btn-primary">Ask guide</button>
+              <label class="sr-only" for="patient-guide-question">Your question for PulmoFuzzy AI</label>
+              <textarea id="patient-guide-question" rows="2" maxlength="1500" placeholder="Ask about your screening score, uploaded X-ray, TB symptoms, tests, or how this project works..." required></textarea>
+              <button id="patient-guide-submit" type="submit" class="btn btn-primary">Ask AI</button>
             </form>
-            <p class="guide-privacy muted-text small-text">This local guide uses topic matching. Your message stays in this browser and is not saved or sent to an AI service. Please don't include names or other identifying details.</p>
+            <p id="ai-privacy-note" class="guide-privacy muted-text small-text">Powered by PulmoFuzzy AI (Gemini API when configured, with built-in local project AI fallback). Please don't include names or other identifying details.</p>
           </article>
 
           <article class="panel guide-safety" role="note">
@@ -742,14 +720,15 @@
                   <span id="result-engine-badge" class="pill-tag pill-muted">Engine</span>
                   <span id="result-time-label" class="muted-text"></span>
                 </div>
-                <h2 id="result-case-title">Research Screening Case</h2>
+                <h2 id="result-case-title">Screening Case</h2>
                 <div id="result-class-banner" class="class-banner"></div>
                 <p id="result-disclaimer" class="muted-text small-text"></p>
                 <div class="results-actions">
+                  <button id="ask-ai-result-btn" type="button" class="btn btn-primary btn-sm">✦ Ask AI About This Result</button>
                   <button id="export-json-btn" type="button" class="btn btn-outline btn-sm">↓ Export JSON</button>
                   <button id="export-csv-btn" type="button" class="btn btn-outline btn-sm">↓ Export CSV</button>
                   <button id="print-report-btn" type="button" class="btn btn-outline btn-sm">⎙ Print Report</button>
-                  <button type="button" class="btn btn-primary btn-sm" data-nav="screening">New Screening</button>
+                  <button type="button" class="btn btn-outline btn-sm" data-nav="screening">New Screening</button>
                 </div>
               </div>
             </div>
@@ -769,7 +748,7 @@
                 <div class="panel-header">
                   <div>
                     <h2>Fuzzy Membership Breakdown</h2>
-                    <p class="panel-desc">Low / Medium / High degrees computed by fuzzy_engine.py</p>
+                    <p class="panel-desc">Low / Medium / High fuzzy membership degrees</p>
                   </div>
                 </div>
                 <div id="result-fuzzy-table" class="table-wrap"></div>
@@ -1001,8 +980,8 @@
           <article class="panel">
             <div class="panel-header">
               <div>
-                <h2>Documented Feature Schema</h2>
-                <p class="panel-desc">Expected fields defined in config.py</p>
+                <h2>Clinical Feature Schema</h2>
+                <p class="panel-desc">Supported symptom inputs and scoring ranges</p>
               </div>
             </div>
             <div id="schema-table-wrap" class="table-wrap"></div>
@@ -1042,7 +1021,7 @@
               <div class="panel-header">
                 <div>
                   <h2>Profile Details</h2>
-                  <p class="panel-desc">Manage your researcher identity and session</p>
+                  <p class="panel-desc">Manage your account identity and session</p>
                 </div>
               </div>
               <form id="profile-form" class="stack-form">
@@ -1119,19 +1098,19 @@
               <div class="pipe-node">
                 <div class="pipe-step">Stage 1</div>
                 <h3>Validated Input</h3>
-                <p>7 documented clinical inputs validated via <code>validation.py</code> (0–3 severity + duration weeks).</p>
+                <p>7 clinical symptom inputs validated cleanly (0–3 severity + duration weeks).</p>
               </div>
               <div class="pipe-arrow" aria-hidden="true">→</div>
               <div class="pipe-node">
                 <div class="pipe-step">Stage 2</div>
                 <h3>Fuzzy Engine</h3>
-                <p>18 continuous Low, Medium, High memberships generated via <code>fuzzy_engine.py</code>.</p>
+                <p>18 continuous Low, Medium, and High fuzzy membership degrees generated per case.</p>
               </div>
               <div class="pipe-arrow" aria-hidden="true">→</div>
               <div class="pipe-node">
                 <div class="pipe-step">Stage 3</div>
                 <h3>RF + Explainability</h3>
-                <p>Random Forest classification + SHAP TreeExplainer (or transparent Fuzzy Demo Engine).</p>
+                <p>Random Forest + SHAP attribution, paired with X-Ray analysis and Patient AI.</p>
               </div>
             </div>
           </article>
@@ -1140,20 +1119,20 @@
             <article class="panel">
               <h2>Medical Safety &amp; Limitations</h2>
               <ul class="clean-list">
-                <li><strong>Not a diagnostic device:</strong> This interface must never be used to diagnose, rule out, triage, or treat tuberculosis.</li>
-                <li><strong>Clinical testing required:</strong> Definitive TB diagnosis requires qualified clinical evaluation and laboratory/microbiological testing (e.g., sputum molecular testing, culture, imaging).</li>
-                <li><strong>No PII:</strong> Do not enter personally identifiable patient names, national IDs, or medical record numbers.</li>
-                <li><strong>Dataset dependency:</strong> Model outputs reflect patterns in training data and can be biased or uncalibrated on new populations.</li>
+                <li><strong>Support tool only:</strong> Screening scores, X-ray overlays, and AI summaries do not replace a medical diagnosis.</li>
+                <li><strong>Clinical testing required:</strong> Definitive TB diagnosis requires evaluation by a qualified doctor and lab testing (e.g., sputum GeneXpert, culture, imaging).</li>
+                <li><strong>Privacy:</strong> Use non-identifying case labels and avoid entering personal IDs or medical record numbers.</li>
+                <li><strong>Doctor confirmation:</strong> Always consult a licensed clinician before starting, changing, or stopping any medication.</li>
               </ul>
             </article>
 
             <article class="panel">
               <h2>Fuzzy Membership Definitions</h2>
               <ul class="clean-list">
-                <li><strong>Low:</strong> <code>max(0, min(1, (2 - x) / 2))</code> — full at 0, fades to 0 at 2.</li>
-                <li><strong>Medium:</strong> <code>max(0, min(x / 1.5, (3 - x) / 1.5))</code> — triangular peak at 1.5.</li>
-                <li><strong>High:</strong> <code>max(0, min(1, (x - 1) / 2))</code> — starts at 1, reaches 1.0 at 3.</li>
-                <li><strong>Compatibility:</strong> Shares <code>config.py</code> and <code>src/</code> identically with the Streamlit entry point.</li>
+                <li><strong>Low:</strong> Full membership at severity 0, tapering smoothly to 0 at severity 2.</li>
+                <li><strong>Medium:</strong> Triangular membership curve peaking at severity 1.5.</li>
+                <li><strong>High:</strong> Begins at severity 1 and reaches full membership at severity 3.</li>
+                <li><strong>Combined X-Ray Scoring:</strong> Fuses 60% X-Ray lung-zone score with 40% symptom score when symptoms are attached.</li>
               </ul>
             </article>
           </div>

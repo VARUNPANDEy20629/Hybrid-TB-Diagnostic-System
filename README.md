@@ -46,7 +46,7 @@ No trained model yet? No problem — the app ships with a built-in **Fuzzy Membe
 | 🗂️ | **Screening history** | Per-user history with record deletion and bulk clearing |
 | 🧾 | **Exportable reports** | Share and archive screening outputs |
 | 🛡️ | **Audit logging** | Sign-ins, profile changes, X-ray uploads, doctor reviews, and training runs are recorded |
-| 💬 | **Patient Q&A Guide** | Local-topic-matching educational guide for TB awareness and clinician-visit preparation *(no LLM, no data saved or sent)* |
+| 💬 | **Patient AI Assistant** | Gemini-powered conversational AI (with built-in local project AI fallback) explaining TB, project architecture, patient screenings, X-ray reports, and doctor reviews |
 | 🧪 | **Model & Dataset Studio** | Validate and upload a verified training dataset, then train the Random Forest model from the Doctor UI |
 | 📊 | **Streamlit dashboard** | Alternative interface sharing the same User/Doctor auth, X-ray processing & tracking, theme, and screening engine |
 
@@ -178,6 +178,8 @@ The FastAPI backend exposes interactive docs at **http://127.0.0.1:8000/docs** (
 | `GET` | `/api/dataset/template` | ❌ | Download CSV dataset template |
 | `POST` | `/api/dataset/upload` | ✅ | Validate and save a training dataset |
 | `POST` | `/api/model/train` | ✅ | Train the Random Forest model |
+| `GET` | `/api/patient-ai/status` | ✅ | Patient AI engine status (`gemini` / `local_fallback`) & latest report context |
+| `POST` | `/api/patient-ai/chat` | ✅ | Ask Patient AI questions about TB, the project, or your screening/X-ray reports |
 
 </details>
 
@@ -253,7 +255,7 @@ pytest -v tests
 ## 🔒 Privacy & Responsible Use
 
 - Use **only non-identifying** case labels and notes.
-- The Patient Q&A Guide uses local topic matching and fixed educational responses. It does **not** use a language model, give individualised medical advice, or save/send questions.
+- The Patient AI Assistant uses Google Gemini when `GEMINI_API_KEY` is configured (see `.env.example`), or falls back to a built-in local project AI engine. Only non-identifying screening/X-ray metrics are shared in the prompt context, and it never provides a medical diagnosis.
 - The appointment flow is a **demo preview only** — no provider is connected and no real appointment is booked.
 - Only train on datasets you are **licensed and ethically cleared** to use.
 - Outputs are research artefacts, **not clinical decisions**.
