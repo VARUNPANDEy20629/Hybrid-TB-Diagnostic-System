@@ -292,9 +292,7 @@ Interactive OpenAPI documentation is available at **http://127.0.0.1:8000/docs**
 ```bash
 .\.venv\Scripts\python.exe -m pytest -v tests
 ```
-
 Covers fuzzy feature generation, symptom input validation, dual Patient/Doctor authentication, cross-portal protection, X-ray upload & image processing, Doctor review tracking, Google sign-in, and single-use password reset links.
-
 ---
 
 ## 🔒 Privacy & Responsible Use
