@@ -1,0 +1,1216 @@
+/* ==========================================================
+   PULMOFUZZY AI — DASHBOARD GLASS REDESIGN
+   Scoped exclusively to #app-shell.
+   Authentication page styles remain untouched.
+   ========================================================== */
+
+#app-shell[hidden] {
+  display: none !important;
+}
+
+#app-shell:not([hidden]) {
+  --pf-bg: #f5f4ff;
+  --pf-surface: rgba(255,255,255,.76);
+  --pf-surface-strong: rgba(255,255,255,.94);
+  --pf-border: rgba(126,119,190,.16);
+  --pf-ink: #242344;
+  --pf-muted: #777795;
+  --pf-purple: #7771d9;
+  --pf-blue: #6b9ce9;
+  --pf-lavender: #e9e7ff;
+  --pf-shadow: 0 12px 38px rgba(67,58,130,.09);
+  min-height: 100vh;
+  background:
+    radial-gradient(ellipse at 15% 5%, rgba(190,181,255,.32), transparent 34%),
+    radial-gradient(ellipse at 88% 20%, rgba(161,205,255,.28), transparent 32%),
+    linear-gradient(135deg,#f8f7ff 0%,#f0f3ff 52%,#f7f5ff 100%);
+  color: var(--pf-ink);
+  font-family: Inter, "Segoe UI", sans-serif;
+  isolation: isolate;
+}
+
+#app-shell,
+#app-shell * {
+  box-sizing: border-box;
+}
+
+#app-shell .sidebar {
+  background: rgba(255,255,255,.72);
+  border-right: 1px solid var(--pf-border);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  box-shadow: 8px 0 35px rgba(63,58,128,.045);
+}
+
+#app-shell .sidebar-header {
+  padding: 25px 20px;
+  border-bottom: 1px solid rgba(126,119,190,.10);
+}
+
+#app-shell .brand-badge {
+  gap: 12px;
+}
+
+#app-shell .brand-icon {
+  filter: drop-shadow(0 5px 9px rgba(91,91,190,.2));
+}
+
+#app-shell .brand-name {
+  color: #34315f;
+  font-weight: 800;
+  letter-spacing: -.6px;
+}
+
+#app-shell .brand-sub,
+#app-shell .nav-group-label {
+  color: #9290ae;
+}
+
+#app-shell .sidebar-nav {
+  padding: 20px 13px;
+}
+
+#app-shell .nav-item {
+  position: relative;
+  margin: 5px 0;
+  border: 1px solid transparent;
+  border-radius: 13px;
+  color: #666584;
+  transition: background .22s ease, transform .22s ease,
+              box-shadow .22s ease, border-color .22s ease;
+}
+
+#app-shell .nav-item:hover {
+  background: rgba(126,119,217,.09);
+  border-color: rgba(126,119,217,.12);
+  transform: translateX(3px);
+  color: #514cb0;
+}
+
+#app-shell .nav-item.is-active {
+  color: #514bb2;
+  background: linear-gradient(110deg,rgba(126,119,217,.17),rgba(107,156,233,.10));
+  border-color: rgba(126,119,217,.18);
+  box-shadow: inset 3px 0 #8178dc, 0 5px 15px rgba(100,92,190,.07);
+  font-weight: 700;
+}
+
+#app-shell .nav-icon {
+  color: #817bd1;
+}
+
+#app-shell .sidebar-footer {
+  border-top: 1px solid var(--pf-border);
+  padding: 16px;
+}
+
+#app-shell .user-mini-card {
+  background: rgba(237,235,255,.72);
+  border: 1px solid rgba(126,119,190,.12);
+  border-radius: 15px;
+  padding: 11px;
+}
+
+#app-shell .avatar-circle {
+  background: linear-gradient(135deg,#8d82e5,#76a9ed);
+  color: white;
+  box-shadow: 0 5px 14px rgba(113,105,205,.25);
+}
+
+#app-shell .main-column {
+  min-width: 0;
+  background: transparent;
+}
+
+#app-shell .topbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  min-height: 82px;
+  background: rgba(250,249,255,.76);
+  border-bottom: 1px solid rgba(126,119,190,.13);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  padding: 14px 28px;
+}
+
+#app-shell .page-title {
+  color: #302e59;
+  font-weight: 800;
+  letter-spacing: -.8px;
+}
+
+#app-shell .page-subtitle {
+  color: var(--pf-muted);
+}
+
+#app-shell .pill-tag,
+#app-shell .status-pill {
+  border: 1px solid rgba(126,119,190,.15);
+  background: rgba(255,255,255,.76);
+  color: #68649e;
+  border-radius: 999px;
+  box-shadow: 0 3px 12px rgba(70,65,130,.04);
+}
+
+#app-shell .clinical-ribbon {
+  margin: 14px 25px 0;
+  border: 1px solid rgba(207,170,103,.22);
+  border-radius: 13px;
+  background: rgba(255,250,237,.76);
+  color: #786443;
+  box-shadow: 0 5px 18px rgba(128,100,50,.035);
+}
+
+#app-shell .main-content {
+  padding: 27px;
+}
+
+#app-shell .page-section {
+  animation: pf-page-enter .42s ease both;
+}
+
+@keyframes pf-page-enter {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+#app-shell .portal-hero-banner {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  min-height: 225px;
+  padding: 32px;
+  border: 1px solid rgba(255,255,255,.82);
+  border-radius: 25px;
+  background:
+    radial-gradient(circle at 84% 45%,rgba(255,255,255,.68),transparent 25%),
+    linear-gradient(115deg,#e8e5ff 0%,#e7edff 53%,#dcecff 100%);
+  box-shadow: 0 16px 42px rgba(94,89,174,.12),
+              inset 0 1px 0 rgba(255,255,255,.9);
+}
+
+#app-shell .portal-hero-banner::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  width: 270px;
+  height: 270px;
+  right: 8%;
+  top: -85px;
+  border-radius: 50%;
+  background: radial-gradient(circle,rgba(255,255,255,.7),rgba(155,151,231,.13) 55%,transparent 72%);
+  filter: blur(2px);
+  animation: pf-orbit 9s ease-in-out infinite alternate;
+}
+
+#app-shell .portal-hero-banner::after {
+  content: "🫁";
+  position: absolute;
+  z-index: -1;
+  right: 9%;
+  top: 50%;
+  transform: translateY(-50%) perspective(500px) rotateY(-12deg);
+  font-size: clamp(105px,14vw,175px);
+  line-height: 1;
+  opacity: .78;
+  filter: drop-shadow(0 18px 18px rgba(82,91,163,.22));
+  animation: pf-lung-float 5s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@keyframes pf-lung-float {
+  0%,100% { transform: translateY(-48%) perspective(500px) rotateY(-12deg); }
+  50% { transform: translateY(-54%) perspective(500px) rotateY(9deg); }
+}
+
+@keyframes pf-orbit {
+  from { transform: translate3d(-10px,0,0) scale(.94); }
+  to { transform: translate3d(12px,13px,0) scale(1.08); }
+}
+
+#app-shell .portal-hero-banner > div:first-child {
+  max-width: 68%;
+}
+
+#app-shell .portal-hero-banner h2 {
+  max-width: 650px;
+  color: #34315f;
+  font-size: clamp(24px,3vw,34px);
+  line-height: 1.17;
+  letter-spacing: -1px;
+  font-weight: 800;
+}
+
+#app-shell .portal-hero-banner p {
+  max-width: 610px;
+  color: #68678d;
+  line-height: 1.75;
+}
+
+#app-shell .portal-hero-banner .pill-tag {
+  background: rgba(255,255,255,.64);
+  border-color: rgba(255,255,255,.8);
+}
+
+#app-shell .portal-hero-actions {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+#app-shell .kpi-grid {
+  gap: 17px;
+  margin-top: 22px;
+}
+
+#app-shell .kpi-card,
+#app-shell .panel,
+#app-shell .quick-action-card {
+  border: 1px solid rgba(255,255,255,.9);
+  border-radius: 19px;
+  background: var(--pf-surface);
+  box-shadow: var(--pf-shadow), inset 0 1px 0 rgba(255,255,255,.95);
+  backdrop-filter: blur(17px);
+  -webkit-backdrop-filter: blur(17px);
+  transition: transform .24s ease, box-shadow .24s ease,
+              border-color .24s ease;
+}
+
+#app-shell .kpi-card {
+  position: relative;
+  overflow: hidden;
+  padding: 21px;
+}
+
+#app-shell .kpi-card::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 17px;
+  bottom: 17px;
+  width: 3px;
+  border-radius: 5px;
+  background: linear-gradient(#8c82e6,#78a9ee);
+  opacity: .85;
+}
+
+#app-shell .kpi-card:hover,
+#app-shell .panel:hover {
+  transform: translateY(-4px);
+  border-color: rgba(132,123,221,.28);
+  box-shadow: 0 19px 42px rgba(75,68,148,.12),
+              inset 0 1px 0 rgba(255,255,255,.95);
+}
+
+#app-shell .kpi-label {
+  color: #8583a1;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: .6px;
+  text-transform: uppercase;
+}
+
+#app-shell .kpi-value {
+  margin-top: 10px;
+  color: #45417d;
+  font-size: clamp(27px,3vw,36px);
+  font-weight: 800;
+  letter-spacing: -1px;
+}
+
+#app-shell .kpi-foot,
+#app-shell .panel-desc {
+  color: #9290aa;
+  line-height: 1.6;
+}
+
+#app-shell .grid-2 {
+  gap: 19px;
+  margin-top: 21px;
+}
+
+#app-shell .panel {
+  padding: 23px;
+}
+
+#app-shell .panel-header {
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+#app-shell .panel h2,
+#app-shell .panel h3 {
+  color: #403d70;
+  font-weight: 750;
+  letter-spacing: -.35px;
+}
+
+#app-shell .quick-action-card {
+  padding: 18px;
+  color: #57528e;
+  cursor: pointer;
+}
+
+#app-shell .quick-action-card:hover {
+  transform: translateY(-4px) scale(1.01);
+  box-shadow: 0 15px 32px rgba(85,77,166,.13);
+}
+
+#app-shell button,
+#app-shell .nav-item {
+  -webkit-tap-highlight-color: transparent;
+}
+
+#app-shell .btn {
+  border-radius: 11px;
+  font-weight: 700;
+  transition: transform .18s ease, box-shadow .18s ease,
+              filter .18s ease;
+}
+
+#app-shell .btn:hover {
+  transform: translateY(-2px);
+  filter: brightness(1.025);
+}
+
+#app-shell .btn:active {
+  transform: translateY(1px) scale(.98);
+}
+
+#app-shell .btn-primary {
+  border: 1px solid rgba(255,255,255,.3);
+  background: linear-gradient(115deg,#7771d5,#699ce6);
+  color: #fff;
+  box-shadow: 0 7px 18px rgba(105,105,205,.22);
+}
+
+#app-shell .btn-outline {
+  border: 1px solid rgba(126,119,190,.23);
+  background: rgba(255,255,255,.68);
+  color: #6560a8;
+}
+
+#app-shell input,
+#app-shell select,
+#app-shell textarea {
+  border-color: rgba(126,119,190,.2);
+  border-radius: 11px;
+  background: rgba(255,255,255,.78);
+  color: #343252;
+  transition: border-color .2s ease, box-shadow .2s ease;
+}
+
+#app-shell input:focus,
+#app-shell select:focus,
+#app-shell textarea:focus {
+  border-color: #8b83dc;
+  outline: none;
+  box-shadow: 0 0 0 4px rgba(139,131,220,.13);
+}
+
+#app-shell .table-wrap {
+  overflow-x: auto;
+  border: 1px solid rgba(126,119,190,.13);
+  border-radius: 14px;
+  background: rgba(255,255,255,.57);
+}
+
+#app-shell table th {
+  background: rgba(233,231,255,.7);
+  color: #65618e;
+}
+
+#app-shell table td {
+  color: #656580;
+  border-color: rgba(126,119,190,.10);
+}
+
+#app-shell .status-dot {
+  box-shadow: 0 0 0 4px rgba(95,190,150,.12);
+}
+
+#app-shell button:focus-visible,
+#app-shell a:focus-visible {
+  outline: 3px solid rgba(112,145,225,.55);
+  outline-offset: 3px;
+}
+
+#app-shell .doctor-only:not([hidden]) .portal-hero-banner {
+  background:
+    radial-gradient(circle at 84% 42%,rgba(255,255,255,.72),transparent 25%),
+    linear-gradient(115deg,#e4e5ff 0%,#e2ebff 52%,#d9eaff 100%);
+}
+
+#app-shell .patient-only .portal-hero-banner {
+  background:
+    radial-gradient(circle at 84% 42%,rgba(255,255,255,.72),transparent 25%),
+    linear-gradient(115deg,#eee7ff 0%,#e8eaff 52%,#deedff 100%);
+}
+
+@media (max-width: 900px) {
+  #app-shell .topbar {
+    padding: 13px 18px;
+  }
+
+  #app-shell .main-content {
+    padding: 19px;
+  }
+
+  #app-shell .portal-hero-banner {
+    padding: 25px;
+  }
+}
+
+@media (max-width: 600px) {
+  #app-shell .topbar {
+    position: relative;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  #app-shell .topbar-actions {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+
+  #app-shell .main-content {
+    padding: 13px;
+  }
+
+  #app-shell .clinical-ribbon {
+    margin: 10px 12px 0;
+    align-items: flex-start;
+  }
+
+  #app-shell .portal-hero-banner {
+    min-height: 300px;
+    padding: 22px;
+  }
+
+  #app-shell .portal-hero-banner::after {
+    right: 5%;
+    top: auto;
+    bottom: 12px;
+    transform: none;
+    font-size: 105px;
+    opacity: .34;
+  }
+
+  #app-shell .portal-hero-banner > div:first-child {
+    max-width: 100%;
+  }
+
+  #app-shell .portal-hero-banner h2 {
+    font-size: 25px;
+  }
+
+  #app-shell .portal-hero-actions {
+    max-width: 85%;
+  }
+
+  #app-shell .panel {
+    padding: 17px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #app-shell *,
+  #app-shell *::before,
+  #app-shell *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}
+
+/* ==========================================================
+   PULMOFUZZY — FINAL EXPLICIT LIGHT / DARK THEME
+   Dashboard only. Authentication page remains untouched.
+   ========================================================== */
+
+/* LIGHT MODE */
+html:has(meta[name="color-scheme"][content="light"]) #app-shell:not([hidden]) {
+  --pf-ink: #252344;
+  --pf-muted: #666783;
+  --pf-surface: rgba(255,255,255,.86);
+  --pf-surface-strong: #ffffff;
+  --pf-border: rgba(105,105,170,.18);
+  --pf-shadow: 0 12px 38px rgba(67,58,130,.09);
+  background:
+    radial-gradient(ellipse at 12% 5%,rgba(194,183,255,.28),transparent 34%),
+    radial-gradient(ellipse at 90% 18%,rgba(169,208,255,.25),transparent 34%),
+    linear-gradient(135deg,#fbfaff,#f0f3ff 52%,#faf9ff);
+  color: #252344;
+}
+
+html:has(meta[name="color-scheme"][content="light"]) #app-shell .sidebar,
+html:has(meta[name="color-scheme"][content="light"]) #app-shell .topbar {
+  background: rgba(255,255,255,.88);
+  color: #252344;
+}
+
+html:has(meta[name="color-scheme"][content="light"]) #app-shell .panel,
+html:has(meta[name="color-scheme"][content="light"]) #app-shell .kpi-card,
+html:has(meta[name="color-scheme"][content="light"]) #app-shell .quick-action-card,
+html:has(meta[name="color-scheme"][content="light"]) #app-shell .slider-card,
+html:has(meta[name="color-scheme"][content="light"]) #app-shell .theme-choice-card,
+html:has(meta[name="color-scheme"][content="light"]) #app-shell .audit-item,
+html:has(meta[name="color-scheme"][content="light"]) #app-shell .mini-kpi {
+  background: rgba(255,255,255,.86);
+  border-color: rgba(117,111,190,.17);
+  color: #252344;
+}
+
+html:has(meta[name="color-scheme"][content="light"]) #app-shell .page-title,
+html:has(meta[name="color-scheme"][content="light"]) #app-shell .brand-name,
+html:has(meta[name="color-scheme"][content="light"]) #app-shell .panel h2,
+html:has(meta[name="color-scheme"][content="light"]) #app-shell .panel h3 {
+  color: #29264f;
+}
+
+html:has(meta[name="color-scheme"][content="light"]) #app-shell .nav-item {
+  color: #555574;
+}
+
+html:has(meta[name="color-scheme"][content="light"]) #app-shell .nav-item.is-active {
+  color: #5144ad;
+}
+
+html:has(meta[name="color-scheme"][content="light"]) #app-shell input,
+html:has(meta[name="color-scheme"][content="light"]) #app-shell select,
+html:has(meta[name="color-scheme"][content="light"]) #app-shell textarea {
+  background: #ffffff;
+  color: #252344;
+  border-color: #d8d9ee;
+}
+
+/* DARK MODE — genuinely dark surfaces and readable text */
+html:has(meta[name="color-scheme"][content="dark"]) #app-shell:not([hidden]) {
+  --pf-ink: #f4f3ff;
+  --pf-muted: #c0c2d9;
+  --pf-surface: rgba(25,29,51,.88);
+  --pf-surface-strong: #202540;
+  --pf-border: rgba(174,174,255,.19);
+  --pf-shadow: 0 15px 42px rgba(0,0,0,.32);
+  background:
+    radial-gradient(ellipse at 12% 5%,rgba(83,67,160,.24),transparent 36%),
+    radial-gradient(ellipse at 90% 18%,rgba(42,93,155,.20),transparent 34%),
+    linear-gradient(135deg,#090b16 0%,#101426 52%,#0a1020 100%);
+  color: #f4f3ff;
+  color-scheme: dark;
+}
+
+html:has(meta[name="color-scheme"][content="dark"]) #app-shell .sidebar,
+html:has(meta[name="color-scheme"][content="dark"]) #app-shell .topbar {
+  background: rgba(13,17,34,.94);
+  border-color: rgba(174,174,255,.16);
+  color: #f4f3ff;
+}
+
+html:has(meta[name="color-scheme"][content="dark"]) #app-shell .panel,
+html:has(meta[name="color-scheme"][content="dark"]) #app-shell .kpi-card,
+html:has(meta[name="color-scheme"][content="dark"]) #app-shell .quick-action-card,
+html:has(meta[name="color-scheme"][content="dark"]) #app-shell .slider-card,
+html:has(meta[name="color-scheme"][content="dark"]) #app-shell .theme-choice-card,
+html:has(meta[name="color-scheme"][content="dark"]) #app-shell .audit-item,
+html:has(meta[name="color-scheme"][content="dark"]) #app-shell .mini-kpi,
+html:has(meta[name="color-scheme"][content="dark"]) #app-shell .user-mini-card {
+  background: rgba(25,29,51,.91);
+  border-color: rgba(174,174,255,.18);
+  color: #f4f3ff;
+  box-shadow: 0 12px 35px rgba(0,0,0,.22);
+}
+
+html:has(meta[name="color-scheme"][content="dark"]) #app-shell .portal-hero-banner {
+  background:
+    radial-gradient(circle at 85% 45%,rgba(126,125,230,.22),transparent 28%),
+    linear-gradient(115deg,#202044 0%,#192c4c 54%,#172d43 100%);
+  border-color: rgba(191,190,255,.2);
+}
+
+html:has(meta[name="color-scheme"][content="dark"]) #app-shell .portal-hero-banner h2,
+html:has(meta[name="color-scheme"][content="dark"]) #app-shell .portal-hero-banner p,
+html:has(meta[name="color-scheme"][content="dark"]) #app-shell .page-title,
+html:has(meta[name="color-scheme"][content="dark"]) #app-shell .brand-name,
+html:has(meta[name="color-scheme"][content="dark"]) #app-shell .panel h2,
+html:has(meta[name="color-scheme"][content="dark"]) #app-shell .panel h3,
+html:has(meta[name="color-scheme"][content="dark"]) #app-shell .kpi-value,
+html:has(meta[name="color-scheme"][content="dark"]) #app-shell .mini-kpi strong {
+  color: #f5f3ff;
+}
+
+html:has(meta[name="color-scheme"][content="dark"]) #app-shell .page-subtitle,
+html:has(meta[name="color-scheme"][content="dark"]) #app-shell .panel-desc,
+html:has(meta[name="color-scheme"][content="dark"]) #app-shell .kpi-label,
+html:has(meta[name="color-scheme"][content="dark"]) #app-shell .kpi-foot,
+html:has(meta[name="color-scheme"][content="dark"]) #app-shell .brand-sub,
+html:has(meta[name="color-scheme"][content="dark"]) #app-shell .nav-group-label,
+html:has(meta[name="color-scheme"][content="dark"]) #app-shell .mini-kpi span {
+  color: #c1c5df;
+}
+
+html:has(meta[name="color-scheme"][content="dark"]) #app-shell .nav-item {
+  color: #d2d4eb;
+}
+
+html:has(meta[name="color-scheme"][content="dark"]) #app-shell .nav-item:hover,
+html:has(meta[name="color-scheme"][content="dark"]) #app-shell .nav-item.is-active {
+  color: #ffffff;
+  background: rgba(126,119,217,.23);
+  border-color: rgba(174,174,255,.24);
+}
+
+html:has(meta[name="color-scheme"][content="dark"]) #app-shell .clinical-ribbon {
+  background: rgba(75,55,25,.38);
+  border-color: rgba(255,201,115,.28);
+  color: #ffe0a8;
+}
+
+html:has(meta[name="color-scheme"][content="dark"]) #app-shell .pill-tag,
+html:has(meta[name="color-scheme"][content="dark"]) #app-shell .status-pill {
+  background: rgba(95,91,160,.22);
+  color: #e0ddff;
+  border-color: rgba(174,174,255,.22);
+}
+
+html:has(meta[name="color-scheme"][content="dark"]) #app-shell input,
+html:has(meta[name="color-scheme"][content="dark"]) #app-shell select,
+html:has(meta[name="color-scheme"][content="dark"]) #app-shell textarea {
+  background: #141a30;
+  color: #f5f3ff;
+  border-color: #414768;
+}
+
+html:has(meta[name="color-scheme"][content="dark"]) #app-shell input::placeholder,
+html:has(meta[name="color-scheme"][content="dark"]) #app-shell textarea::placeholder {
+  color: #aeb4d0;
+}
+
+html:has(meta[name="color-scheme"][content="dark"]) #app-shell .btn-outline,
+html:has(meta[name="color-scheme"][content="dark"]) #app-shell .btn-ghost {
+  color: #e9e8ff;
+  border-color: #555b80;
+}
+
+html:has(meta[name="color-scheme"][content="dark"]) #app-shell table,
+html:has(meta[name="color-scheme"][content="dark"]) #app-shell th,
+html:has(meta[name="color-scheme"][content="dark"]) #app-shell td {
+  color: #e9e8f7;
+  border-color: rgba(174,174,255,.16);
+}
+
+html:has(meta[name="color-scheme"][content="dark"]) #app-shell .user-mini-name,
+html:has(meta[name="color-scheme"][content="dark"]) #app-shell .user-mini-role {
+  color: #f0efff;
+}
+
+/* ==========================================================
+   CONTINUOUSLY ROTATING GLASS LUNG MODEL
+   ========================================================== */
+
+#app-shell .portal-hero-banner::after {
+  content: "";
+  width: clamp(150px,20vw,245px);
+  height: clamp(150px,20vw,245px);
+  right: 7%;
+  top: 50%;
+  z-index: 1;
+  background: url("/static/assets/glass-lungs.svg") center/contain no-repeat;
+  opacity: .98;
+  filter: drop-shadow(0 12px 24px rgba(113,145,255,.35));
+  transform-origin: center;
+  animation: pf-glass-lung-rotate 16s linear infinite;
+  will-change: transform;
+}
+
+@keyframes pf-glass-lung-rotate {
+  0% {
+    transform: translateY(-50%) perspective(900px) rotateY(0deg) rotateZ(-3deg);
+  }
+  25% {
+    transform: translateY(-50%) perspective(900px) rotateY(90deg) rotateZ(0deg);
+  }
+  50% {
+    transform: translateY(-50%) perspective(900px) rotateY(180deg) rotateZ(3deg);
+  }
+  75% {
+    transform: translateY(-50%) perspective(900px) rotateY(270deg) rotateZ(0deg);
+  }
+  100% {
+    transform: translateY(-50%) perspective(900px) rotateY(360deg) rotateZ(-3deg);
+  }
+}
+
+#app-shell .portal-hero-banner:hover::after {
+  animation-duration: 8s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #app-shell .portal-hero-banner::after {
+    animation: none;
+  }
+}
+/* ==========================================================
+   PULMOFUZZY AI — COMPLETE MIDNIGHT THEME
+   Dashboard only. Authentication page is not affected.
+   ========================================================== */
+
+html:has(> head > meta[name="color-scheme"][content="dark"]) #app-shell:not([hidden]) {
+  --pf-bg: #080d1b;
+  --pf-ink: #f3f2ff;
+  --pf-muted: #b5bdd8;
+  --pf-surface: rgba(20, 27, 49, .94);
+  --pf-surface-strong: #18213b;
+  --pf-border: rgba(145, 158, 255, .20);
+  --pf-shadow: 0 18px 45px rgba(0, 0, 0, .35);
+
+  background:
+    radial-gradient(ellipse at 12% 0%, rgba(91, 75, 190, .19), transparent 38%),
+    radial-gradient(ellipse at 90% 15%, rgba(39, 105, 190, .16), transparent 35%),
+    linear-gradient(135deg, #080d1b, #0d1428 55%, #090f20) !important;
+
+  color: #f3f2ff !important;
+  color-scheme: dark;
+  min-height: 100vh;
+}
+
+/* Main layout */
+html:has(> head > meta[name="color-scheme"][content="dark"]) #app-shell .main-column,
+html:has(> head > meta[name="color-scheme"][content="dark"]) #app-shell .main-content,
+html:has(> head > meta[name="color-scheme"][content="dark"]) #app-shell .page-section {
+  background: transparent !important;
+  color: #f3f2ff !important;
+}
+
+/* Sidebar and header */
+html:has(> head > meta[name="color-scheme"][content="dark"]) #app-shell .sidebar,
+html:has(> head > meta[name="color-scheme"][content="dark"]) #app-shell .topbar {
+  background: rgba(10, 16, 33, .97) !important;
+  border-color: rgba(145, 158, 255, .19) !important;
+  color: #f3f2ff !important;
+  backdrop-filter: blur(22px);
+}
+
+/* Every major dashboard surface */
+html:has(> head > meta[name="color-scheme"][content="dark"]) #app-shell .panel,
+html:has(> head > meta[name="color-scheme"][content="dark"]) #app-shell .kpi-card,
+html:has(> head > meta[name="color-scheme"][content="dark"]) #app-shell .quick-action-card,
+html:has(> head > meta[name="color-scheme"][content="dark"]) #app-shell .slider-card,
+html:has(> head > meta[name="color-scheme"][content="dark"]) #app-shell .theme-choice-card,
+html:has(> head > meta[name="color-scheme"][content="dark"]) #app-shell .audit-item,
+html:has(> head > meta[name="color-scheme"][content="dark"]) #app-shell .mini-kpi,
+html:has(> head > meta[name="color-scheme"][content="dark"]) #app-shell .user-mini-card,
+html:has(> head > meta[name="color-scheme"][content="dark"]) #app-shell .form-card,
+html:has(> head > meta[name="color-scheme"][content="dark"]) #app-shell .result-card,
+html:has(> head > meta[name="color-scheme"][content="dark"]) #app-shell .chart-card,
+html:has(> head > meta[name="color-scheme"][content="dark"]) #app-shell .table-wrap,
+html:has(> head > meta[name="color-scheme"][content="dark"]) #app-shell .empty-state {
+  background: linear-gradient(145deg, rgba(25, 33, 58, .97), rgba(15, 23, 43, .97)) !important;
+  border: 1px solid rgba(145, 158, 255, .19) !important;
+  color: #f0efff !important;
+  box-shadow: 0 14px 38px rgba(0, 0, 0, .22);
+  backdrop-filter: blur(18px);
+}
+
+/* Hero banners */
+html:has(> head > meta[name="color-scheme"][content="dark"]) #app-shell .portal-hero-banner {
+  background:
+    radial-gradient(circle at 82% 45%, rgba(120, 105, 255, .25), transparent 30%),
+    linear-gradient(115deg, #171638, #172c50 58%, #102b42) !important;
+  border: 1px solid rgba(160, 160, 255, .24) !important;
+  color: #ffffff !important;
+}
+
+html:has(> head > meta[name="color-scheme"][content="dark"]) #app-shell .portal-hero-banner * {
+  color: #f5f3ff;
+}
+
+/* Text */
+html:has(> head > meta[name="color-scheme"][content="dark"]) #app-shell h1,
+html:has(> head > meta[name="color-scheme"][content="dark"]) #app-shell h2,
+html:has(> head > meta[name="color-scheme"][content="dark"]) #app-shell h3,
+html:has(> head > meta[name="color-scheme"][content="dark"]) #app-shell h4,
+html:has(> head > meta[name="color-scheme"][content="dark"]) #app-shell .page-title,
+html:has(> head > meta[name="color-scheme"][content="dark"]) #app-shell .brand-name,
+html:has(> head > meta[name="color-scheme"][content="dark"]) #app-shell .kpi-value,
+html:has(> head > meta[name="color-scheme"][content="dark"]) #app-shell label,
+html:has(> head > meta[name="color-scheme"][content="dark"]) #app-shell strong {
+  color: #f2f0ff !important;
+}
+
+html:has(> head > meta[name="color-scheme"][content="dark"]) #app-shell p,
+html:has(> head > meta[name="color-scheme"][content="dark"]) #app-shell small,
+html:has(> head > meta[name="color-scheme"][content="dark"]) #app-shell .muted-text,
+html:has(> head > meta[name="color-scheme"][content="dark"]) #app-shell .page-subtitle,
+html:has(> head > meta[name="color-scheme"][content="dark"]) #app-shell .panel-desc,
+html:has(> head > meta[name="color-scheme"][content="dark"]) #app-shell .kpi-label,
+html:has(> head > meta[name="color-scheme"][content="dark"]) #app-shell .kpi-foot {
+  color: #b9c1dc !important;
+}
+
+/* Navigation */
+html:has(> head > meta[name="color-scheme"][content="dark"]) #app-shell .nav-item {
+  color: #cbd2ed !important;
+  background: transparent;
+}
+
+html:has(> head > meta[name="color-scheme"][content="dark"]) #app-shell .nav-item:hover,
+html:has(> head > meta[name="color-scheme"][content="dark"]) #app-shell .nav-item.is-active {
+  color: #ffffff !important;
+  background: linear-gradient(100deg, rgba(117, 102, 255, .29), rgba(65, 135, 220, .17)) !important;
+  border-color: rgba(151, 144, 255, .32) !important;
+}
+
+/* Forms and controls */
+html:has(> head > meta[name="color-scheme"][content="dark"]) #app-shell input,
+html:has(> head > meta[name="color-scheme"][content="dark"]) #app-shell select,
+html:has(> head > meta[name="color-scheme"][content="dark"]) #app-shell textarea {
+  background: #101a31 !important;
+  color: #f4f2ff !important;
+  border: 1px solid #39466d !important;
+}
+
+html:has(> head > meta[name="color-scheme"][content="dark"]) #app-shell input::placeholder,
+html:has(> head > meta[name="color-scheme"][content="dark"]) #app-shell textarea::placeholder {
+  color: #929fbe !important;
+}
+
+html:has(> head > meta[name="color-scheme"][content="dark"]) #app-shell input:focus,
+html:has(> head > meta[name="color-scheme"][content="dark"]) #app-shell select:focus,
+html:has(> head > meta[name="color-scheme"][content="dark"]) #app-shell textarea:focus {
+  border-color: #8980ff !important;
+  box-shadow: 0 0 0 3px rgba(137, 128, 255, .16) !important;
+}
+
+/* Buttons */
+html:has(> head > meta[name="color-scheme"][content="dark"]) #app-shell .btn-outline,
+html:has(> head > meta[name="color-scheme"][content="dark"]) #app-shell .btn-ghost {
+  background: rgba(91, 102, 155, .16) !important;
+  color: #eceaff !important;
+  border-color: rgba(151, 158, 220, .32) !important;
+}
+
+/* Tables */
+html:has(> head > meta[name="color-scheme"][content="dark"]) #app-shell table {
+  background: transparent !important;
+  color: #e9eaff !important;
+}
+
+html:has(> head > meta[name="color-scheme"][content="dark"]) #app-shell th {
+  background: #202b49 !important;
+  color: #dcdcff !important;
+}
+
+html:has(> head > meta[name="color-scheme"][content="dark"]) #app-shell td {
+  background: rgba(18, 27, 48, .72) !important;
+  color: #d9def2 !important;
+  border-color: rgba(145, 158, 255, .15) !important;
+}
+
+/* Pills, badges and status indicators */
+html:has(> head > meta[name="color-scheme"][content="dark"]) #app-shell .pill-tag,
+html:has(> head > meta[name="color-scheme"][content="dark"]) #app-shell .status-pill {
+  background: rgba(111, 101, 210, .20) !important;
+  color: #e4e0ff !important;
+  border-color: rgba(151, 144, 255, .30) !important;
+}
+
+/* Modal and popup surfaces */
+html:has(> head > meta[name="color-scheme"][content="dark"]) #app-shell .modal,
+html:has(> head > meta[name="color-scheme"][content="dark"]) #app-shell .modal-content,
+html:has(> head > meta[name="color-scheme"][content="dark"]) #app-shell .dropdown-menu,
+html:has(> head > meta[name="color-scheme"][content="dark"]) #app-shell .popover {
+  background: #151e36 !important;
+  color: #f1efff !important;
+  border-color: rgba(145, 158, 255, .24) !important;
+}
+
+/* Scrollbars */
+html:has(> head > meta[name="color-scheme"][content="dark"]) #app-shell * {
+  scrollbar-color: #515b91 #111a30;
+}
+
+html:has(> head > meta[name="color-scheme"][content="dark"]) #app-shell *::-webkit-scrollbar {
+  width: 9px;
+  height: 9px;
+}
+
+html:has(> head > meta[name="color-scheme"][content="dark"]) #app-shell *::-webkit-scrollbar-track {
+  background: #0d1528;
+}
+
+html:has(> head > meta[name="color-scheme"][content="dark"]) #app-shell *::-webkit-scrollbar-thumb {
+  background: #515b91;
+  border-radius: 20px;
+}
+
+
+/* ==========================================================
+   MIDNIGHT NAVY DASHBOARD FINAL OVERRIDE
+   Dark mode only — light theme remains unchanged
+   ========================================================== */
+
+html:has(meta[name="color-scheme"][content="dark"]) #app-shell {
+  color-scheme: dark !important;
+  color: #eef2ff !important;
+  background:
+    radial-gradient(ellipse at 15% 0%, rgba(67, 91, 180, .17), transparent 38%),
+    radial-gradient(ellipse at 90% 85%, rgba(83, 67, 160, .12), transparent 35%),
+    linear-gradient(135deg, #070d1c 0%, #0b1428 48%, #101a33 100%) !important;
+}
+
+html:has(meta[name="color-scheme"][content="dark"]) #app-shell .sidebar,
+html:has(meta[name="color-scheme"][content="dark"]) #app-shell .topbar {
+  background: rgba(12, 20, 40, .96) !important;
+  color: #eef2ff !important;
+  border-color: rgba(148, 163, 255, .17) !important;
+}
+
+html:has(meta[name="color-scheme"][content="dark"]) #app-shell .panel,
+html:has(meta[name="color-scheme"][content="dark"]) #app-shell .kpi-card,
+html:has(meta[name="color-scheme"][content="dark"]) #app-shell .quick-action-card,
+html:has(meta[name="color-scheme"][content="dark"]) #app-shell .slider-card,
+html:has(meta[name="color-scheme"][content="dark"]) #app-shell .theme-choice-card,
+html:has(meta[name="color-scheme"][content="dark"]) #app-shell .audit-item,
+html:has(meta[name="color-scheme"][content="dark"]) #app-shell .mini-kpi,
+html:has(meta[name="color-scheme"][content="dark"]) #app-shell .user-mini-card,
+html:has(meta[name="color-scheme"][content="dark"]) #app-shell [class*="card"],
+html:has(meta[name="color-scheme"][content="dark"]) #app-shell [class*="panel"] {
+  background-color: rgba(19, 29, 54, .94) !important;
+  color: #eef2ff !important;
+  border-color: rgba(148, 163, 255, .17) !important;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, .22) !important;
+}
+
+html:has(meta[name="color-scheme"][content="dark"]) #app-shell h1,
+html:has(meta[name="color-scheme"][content="dark"]) #app-shell h2,
+html:has(meta[name="color-scheme"][content="dark"]) #app-shell h3,
+html:has(meta[name="color-scheme"][content="dark"]) #app-shell h4,
+html:has(meta[name="color-scheme"][content="dark"]) #app-shell label,
+html:has(meta[name="color-scheme"][content="dark"]) #app-shell strong,
+html:has(meta[name="color-scheme"][content="dark"]) #app-shell th {
+  color: #f1f3ff !important;
+}
+
+html:has(meta[name="color-scheme"][content="dark"]) #app-shell p,
+html:has(meta[name="color-scheme"][content="dark"]) #app-shell small,
+html:has(meta[name="color-scheme"][content="dark"]) #app-shell .muted-text,
+html:has(meta[name="color-scheme"][content="dark"]) #app-shell .page-subtitle,
+html:has(meta[name="color-scheme"][content="dark"]) #app-shell .panel-desc,
+html:has(meta[name="color-scheme"][content="dark"]) #app-shell .kpi-label,
+html:has(meta[name="color-scheme"][content="dark"]) #app-shell .kpi-foot {
+  color: #b9c5df !important;
+}
+
+html:has(meta[name="color-scheme"][content="dark"]) #app-shell .nav-item {
+  color: #c7d2ea !important;
+  background: transparent !important;
+}
+
+html:has(meta[name="color-scheme"][content="dark"]) #app-shell .nav-item:hover,
+html:has(meta[name="color-scheme"][content="dark"]) #app-shell .nav-item.is-active {
+  color: #ffffff !important;
+  background: linear-gradient(110deg, rgba(91, 112, 220, .28), rgba(129, 108, 224, .17)) !important;
+  border-color: rgba(150, 160, 255, .24) !important;
+}
+
+html:has(meta[name="color-scheme"][content="dark"]) #app-shell input,
+html:has(meta[name="color-scheme"][content="dark"]) #app-shell select,
+html:has(meta[name="color-scheme"][content="dark"]) #app-shell textarea {
+  color: #f1f5ff !important;
+  background: #101b32 !important;
+  border-color: #344363 !important;
+}
+
+html:has(meta[name="color-scheme"][content="dark"]) #app-shell input::placeholder,
+html:has(meta[name="color-scheme"][content="dark"]) #app-shell textarea::placeholder {
+  color: #8998b8 !important;
+}
+
+html:has(meta[name="color-scheme"][content="dark"]) #app-shell input:focus,
+html:has(meta[name="color-scheme"][content="dark"]) #app-shell select:focus,
+html:has(meta[name="color-scheme"][content="dark"]) #app-shell textarea:focus {
+  border-color: #8b9cff !important;
+  box-shadow: 0 0 0 3px rgba(129, 140, 248, .17) !important;
+}
+
+html:has(meta[name="color-scheme"][content="dark"]) #app-shell table {
+  color: #e8edff !important;
+  background: transparent !important;
+}
+
+html:has(meta[name="color-scheme"][content="dark"]) #app-shell td {
+  color: #cbd5eb !important;
+  border-color: rgba(148, 163, 255, .13) !important;
+}
+
+html:has(meta[name="color-scheme"][content="dark"]) #app-shell .portal-hero-banner {
+  background: linear-gradient(120deg, #101c3b 0%, #172650 52%, #29265b 100%) !important;
+  color: #f4f5ff !important;
+  border-color: rgba(164, 170, 255, .22) !important;
+}
+
+html:has(meta[name="color-scheme"][content="dark"]) #app-shell .portal-hero-banner::after {
+  filter:
+    brightness(1.55)
+    saturate(1.45)
+    hue-rotate(8deg)
+    drop-shadow(0 0 18px rgba(133, 190, 255, .55))
+    drop-shadow(0 0 34px rgba(166, 145, 255, .35)) !important;
+  opacity: 1 !important;
+}
+
+html:has(meta[name="color-scheme"][content="dark"]) #app-shell .btn-outline,
+html:has(meta[name="color-scheme"][content="dark"]) #app-shell .btn-ghost {
+  color: #dce5ff !important;
+  border-color: #52638c !important;
+  background: rgba(38, 53, 91, .55) !important;
+}
+
+html:has(meta[name="color-scheme"][content="dark"]) #app-shell .modal,
+html:has(meta[name="color-scheme"][content="dark"]) #app-shell .modal-content,
+html:has(meta[name="color-scheme"][content="dark"]) #app-shell .dropdown-menu,
+html:has(meta[name="color-scheme"][content="dark"]) #app-shell .popover {
+  color: #edf2ff !important;
+  background: #111d36 !important;
+  border-color: #3b4b70 !important;
+}
+
+
+
+/* ==========================================================
+   RESOLVED MIDNIGHT NAVY THEME — PATIENT + DOCTOR DASHBOARDS
+   Dark mode only. Light theme is intentionally untouched.
+   ========================================================== */
+
+html[data-theme="dark"] #app-shell:not([hidden]) {
+  color-scheme: dark !important;
+  background:
+    radial-gradient(ellipse at 80% 0%, rgba(65, 91, 180, .18), transparent 38%),
+    linear-gradient(145deg, #070d1c 0%, #0b1428 52%, #101a35 100%) !important;
+  color: #eef2ff !important;
+}
+
+html[data-theme="dark"] #app-shell .main-content,
+html[data-theme="dark"] #app-shell .content-area,
+html[data-theme="dark"] #app-shell .workspace,
+html[data-theme="dark"] #app-shell .page-content {
+  background: transparent !important;
+  color: #eef2ff !important;
+}
+
+html[data-theme="dark"] #app-shell .sidebar,
+html[data-theme="dark"] #app-shell .topbar {
+  background: rgba(10, 18, 38, .96) !important;
+  color: #f1f5ff !important;
+  border-color: rgba(139, 158, 220, .18) !important;
+}
+
+html[data-theme="dark"] #app-shell .panel,
+html[data-theme="dark"] #app-shell .card,
+html[data-theme="dark"] #app-shell .kpi-card,
+html[data-theme="dark"] #app-shell .quick-action-card,
+html[data-theme="dark"] #app-shell .slider-card,
+html[data-theme="dark"] #app-shell .form-card,
+html[data-theme="dark"] #app-shell .result-card,
+html[data-theme="dark"] #app-shell .chart-card,
+html[data-theme="dark"] #app-shell .table-wrap,
+html[data-theme="dark"] #app-shell .audit-item,
+html[data-theme="dark"] #app-shell .mini-kpi,
+html[data-theme="dark"] #app-shell .user-mini-card,
+html[data-theme="dark"] #app-shell .empty-state {
+  background: linear-gradient(145deg, #172440, #101b32) !important;
+  color: #edf2ff !important;
+  border: 1px solid rgba(143, 160, 225, .2) !important;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, .22) !important;
+}
+
+html[data-theme="dark"] #app-shell h1,
+html[data-theme="dark"] #app-shell h2,
+html[data-theme="dark"] #app-shell h3,
+html[data-theme="dark"] #app-shell h4,
+html[data-theme="dark"] #app-shell h5,
+html[data-theme="dark"] #app-shell label,
+html[data-theme="dark"] #app-shell strong,
+html[data-theme="dark"] #app-shell .page-title,
+html[data-theme="dark"] #app-shell .kpi-value {
+  color: #f4f6ff !important;
+}
+
+html[data-theme="dark"] #app-shell p,
+html[data-theme="dark"] #app-shell small,
+html[data-theme="dark"] #app-shell span,
+html[data-theme="dark"] #app-shell .page-subtitle,
+html[data-theme="dark"] #app-shell .panel-desc,
+html[data-theme="dark"] #app-shell .kpi-label,
+html[data-theme="dark"] #app-shell .muted-text {
+  color: #c0cbe4;
+}
+
+html[data-theme="dark"] #app-shell .nav-item {
+  color: #cbd6f2 !important;
+}
+
+html[data-theme="dark"] #app-shell .nav-item:hover,
+html[data-theme="dark"] #app-shell .nav-item.is-active {
+  color: #ffffff !important;
+  background: linear-gradient(100deg, rgba(112, 105, 255, .3), rgba(62, 145, 220, .2)) !important;
+  border-color: rgba(151, 158, 255, .35) !important;
+}
+
+html[data-theme="dark"] #app-shell input,
+html[data-theme="dark"] #app-shell select,
+html[data-theme="dark"] #app-shell textarea {
+  background: #0c1730 !important;
+  color: #f1f5ff !important;
+  border-color: #394d78 !important;
+}
+
+html[data-theme="dark"] #app-shell input::placeholder,
+html[data-theme="dark"] #app-shell textarea::placeholder {
+  color: #94a3c4 !important;
+}
+
+html[data-theme="dark"] #app-shell .portal-hero-banner {
+  background:
+    radial-gradient(circle at 80% 45%, rgba(125, 145, 255, .24), transparent 32%),
+    linear-gradient(115deg, #171638, #172c50 58%, #102b42) !important;
+  color: #ffffff !important;
+  border-color: rgba(160, 175, 255, .28) !important;
+}
+
+html[data-theme="dark"] #app-shell .portal-hero-banner::after {
+  filter:
+    brightness(1.65)
+    saturate(1.45)
+    hue-rotate(12deg)
+    drop-shadow(0 0 18px rgba(111, 190, 255, .75))
+    drop-shadow(0 0 34px rgba(153, 139, 255, .5)) !important;
+  opacity: 1 !important;
+}
+
+html[data-theme="dark"] #app-shell table,
+html[data-theme="dark"] #app-shell td {
+  color: #e5ecff !important;
+  border-color: rgba(143, 160, 225, .18) !important;
+}
+
+html[data-theme="dark"] #app-shell th {
+  background: #202e50 !important;
+  color: #e5eaff !important;
+}
+
+html[data-theme="dark"] #app-shell .modal,
+html[data-theme="dark"] #app-shell .modal-content,
+html[data-theme="dark"] #app-shell .dropdown-menu,
+html[data-theme="dark"] #app-shell .popover {
+  background: #121e38 !important;
+  color: #edf2ff !important;
+  border-color: rgba(143, 160, 225, .25) !important;
+}

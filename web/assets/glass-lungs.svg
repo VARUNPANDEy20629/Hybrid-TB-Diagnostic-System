@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 360">
+ <defs>
+  <linearGradient id="glassL" x1="0" y1="0" x2="1" y2="1">
+   <stop offset="0" stop-color="#e7f6ff" stop-opacity=".86"/>
+   <stop offset=".45" stop-color="#a8c9ff" stop-opacity=".35"/>
+   <stop offset="1" stop-color="#8274ed" stop-opacity=".72"/>
+  </linearGradient>
+  <linearGradient id="glassR" x1="1" y1="0" x2="0" y2="1">
+   <stop offset="0" stop-color="#f5eaff" stop-opacity=".88"/>
+   <stop offset=".5" stop-color="#9ccfff" stop-opacity=".34"/>
+   <stop offset="1" stop-color="#8e80f4" stop-opacity=".72"/>
+  </linearGradient>
+  <linearGradient id="tube" x1="0" y1="0" x2="1" y2="0">
+   <stop stop-color="#ffffff" stop-opacity=".9"/>
+   <stop offset="1" stop-color="#83aef7" stop-opacity=".7"/>
+  </linearGradient>
+  <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+   <feGaussianBlur stdDeviation="7"/>
+  </filter>
+ </defs>
+ <ellipse cx="210" cy="188" rx="150" ry="135" fill="#8c9cff" opacity=".15" filter="url(#glow)"/>
+ <path d="M190 45 Q165 35 143 62 L116 99 Q65 116 55 177 Q39 256 99 295 Q126 313 153 285 Q177 256 185 205 L194 120 Z"
+       fill="url(#glassL)" stroke="#d7edff" stroke-width="4"/>
+ <path d="M230 45 Q255 35 277 62 L304 99 Q355 116 365 177 Q381 256 321 295 Q294 313 267 285 Q243 256 235 205 L226 120 Z"
+       fill="url(#glassR)" stroke="#e8ddff" stroke-width="4"/>
+ <path d="M200 24 L200 132 Q200 145 185 157 L145 191 M220 24 L220 132 Q220 145 235 157 L275 191"
+       fill="none" stroke="url(#tube)" stroke-width="17" stroke-linecap="round" stroke-linejoin="round"/>
+ <path d="M200 24 L200 132 Q200 145 185 157 L145 191 M220 24 L220 132 Q220 145 235 157 L275 191"
+       fill="none" stroke="#ffffff" stroke-opacity=".75" stroke-width="3" stroke-linecap="round"/>
+ <path d="M200 75 L175 105 M220 75 L245 105 M185 157 L164 180 M235 157 L256 180"
+       stroke="#ffffff" stroke-opacity=".75" stroke-width="4" fill="none" stroke-linecap="round"/>
+ <path d="M92 162 Q103 122 135 119 M80 212 Q92 264 132 277 M328 162 Q317 122 285 119 M340 212 Q328 264 288 277"
+       stroke="#ffffff" stroke-opacity=".65" stroke-width="4" fill="none" stroke-linecap="round"/>
+ <path d="M120 136 Q145 112 161 143 M260 143 Q275 112 300 136"
+       stroke="#ffffff" stroke-opacity=".7" stroke-width="3" fill="none"/>
+ <path d="M105 180 Q125 150 145 169 M315 180 Q295 150 275 169"
+       stroke="#ffffff" stroke-opacity=".65" stroke-width="3" fill="none"/>
+ <ellipse cx="125" cy="105" rx="25" ry="9" transform="rotate(-35 125 105)" fill="#fff" opacity=".3"/>
+ <ellipse cx="295" cy="105" rx="25" ry="9" transform="rotate(35 295 105)" fill="#fff" opacity=".3"/>
+</svg>
