@@ -24,16 +24,6 @@
 </p>
 
 </div>
-
----
-> [!CAUTION]
-> ## ⚠️ Medical Safety Notice
-> This application is an **educational and research prototype — NOT a medical diagnostic device**. It must **not** be used to diagnose, rule out, triage, or treat tuberculosis.
-> Symptoms and prototype image-processing scores alone cannot confirm TB. Qualified clinical evaluation and laboratory/microbiological testing (such as sputum molecular testing) are always required.
-> **Do not enter personally identifiable patient information (PII).**
-
----
-
 ## 🌟 What Makes PulmoFuzzy AI Different?
 
 **PulmoFuzzy AI** bridges **explainable tabular symptom modeling**, **exposure-invariant chest X-ray image analysis**, and **real-time Patient-to-Doctor case tracking** inside a dual-interface platform (a modern **FastAPI Single-Page Web App** + a synced **Streamlit Dashboard**).
