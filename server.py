@@ -7,11 +7,18 @@ from urllib.parse import urlencode
 
 import httpx
 from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Query, Request, UploadFile
-from fastapi.responses import FileResponse, PlainTextResponse, RedirectResponse
+from fastapi.responses import FileResponse, PlainTextResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from config import PROJECT_ROOT, XRAY_UPLOAD_DIR
+from src.ai.gemini_guide import (
+    GEMINI_MODEL,
+    ask_gemini_patient_guide,
+    generate_xray_scan_report,
+    is_gemini_configured,
+)
+from src.ai.pdf_report import build_screening_pdf_report, build_xray_pdf_report
 from src.auth_service import (
     authenticate_token,
     change_user_password,
@@ -39,6 +46,7 @@ from src.web_service import (
     log_audit,
     review_xray_submission,
     run_screening,
+    save_xray_ai_report,
     submit_xray_screening,
     trigger_model_training,
     validate_and_save_dataset,
@@ -120,6 +128,17 @@ class XRayReviewRequest(BaseModel):
     status: str
     clinical_notes: str = ""
     recommendation: str = ""
+
+
+class GuideAskRequest(BaseModel):
+    question: str = Field(min_length=1, max_length=2000)
+    submission_id: Optional[str] = None
+    previous_interaction_id: Optional[str] = None
+    include_images: bool = True
+
+
+class GuideReportRequest(BaseModel):
+    submission_id: Optional[str] = None
 
 
 def _extract_token(authorization: Optional[str]) -> Optional[str]:
@@ -539,6 +558,29 @@ def api_history(user: Dict[str, Any] = Depends(require_user)) -> Dict[str, Any]:
     return {"items": get_screening_history(user["email"], limit=200)}
 
 
+@app.get("/api/history/{record_id}/report.pdf")
+def api_history_pdf_report(
+    record_id: str,
+    token: Optional[str] = Query(default=None),
+    authorization: Optional[str] = Header(default=None),
+) -> Response:
+    auth_token = _extract_token(authorization) or token
+    user = authenticate_token(auth_token)
+    if not user:
+        raise HTTPException(status_code=401, detail="Authentication required.")
+    items = get_screening_history(user["email"], limit=500)
+    target = next((item for item in items if item.get("id") == record_id), None)
+    if not target:
+        raise HTTPException(status_code=404, detail="Screening record not found.")
+    pdf_bytes = build_screening_pdf_report(target)
+    safe_id = "".join(ch for ch in record_id if ch.isalnum() or ch in ("-", "_")) or "SCREEN"
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="PulmoFuzzy_{safe_id}_Report.pdf"'},
+    )
+
+
 @app.delete("/api/history/{record_id}")
 def api_delete_history(record_id: str, user: Dict[str, Any] = Depends(require_user)) -> Dict[str, Any]:
     deleted = delete_screening_record(record_id, user["email"])
@@ -556,6 +598,113 @@ def api_clear_history(user: Dict[str, Any] = Depends(require_user)) -> Dict[str,
 @app.get("/api/audit")
 def api_audit(user: Dict[str, Any] = Depends(require_user)) -> Dict[str, Any]:
     return {"entries": get_audit_log(user["email"], limit=60)}
+
+
+@app.get("/api/guide/status")
+def api_guide_status(user: Dict[str, Any] = Depends(require_user)) -> Dict[str, Any]:
+    scans = list_xray_submissions(user["email"], user.get("account_type", "user"), limit=50)
+    return {
+        "configured": is_gemini_configured(),
+        "model": GEMINI_MODEL,
+        "scan_count": len(scans),
+    }
+
+
+@app.post("/api/guide/ask")
+def api_guide_ask(
+    payload: GuideAskRequest,
+    user: Dict[str, Any] = Depends(require_user),
+) -> Dict[str, Any]:
+    account_type = user.get("account_type", "user")
+    submission = None
+    if payload.submission_id:
+        submission = get_xray_submission(payload.submission_id, user["email"], account_type)
+        if not submission:
+            raise HTTPException(status_code=404, detail="Selected X-ray scan not found.")
+    else:
+        scans = list_xray_submissions(user["email"], account_type, limit=1)
+        submission = scans[0] if scans else None
+
+    try:
+        return ask_gemini_patient_guide(
+            question=payload.question,
+            submission=submission,
+            previous_interaction_id=payload.previous_interaction_id,
+            include_images=payload.include_images,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"Gemini AI error: {exc}")
+
+
+@app.post("/api/guide/xray-report")
+def api_guide_xray_report(
+    payload: GuideReportRequest,
+    user: Dict[str, Any] = Depends(require_user),
+) -> Dict[str, Any]:
+    account_type = user.get("account_type", "user")
+    if payload.submission_id:
+        submission = get_xray_submission(payload.submission_id, user["email"], account_type)
+        if not submission:
+            raise HTTPException(status_code=404, detail="Selected X-ray scan not found.")
+    else:
+        scans = list_xray_submissions(user["email"], account_type, limit=1)
+        submission = scans[0] if scans else None
+
+    if not submission:
+        raise HTTPException(status_code=400, detail="Please upload a chest X-ray image first to generate a scan report.")
+
+    try:
+        report_data = generate_xray_scan_report(submission)
+        save_xray_ai_report(submission["id"], report_data)
+        log_audit(
+            user["email"],
+            "Generate Gemini X-Ray Report",
+            f"Generated AI report for {submission['id']} ({submission['case_label']})",
+            category="ai_guide",
+        )
+        return report_data
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"Could not generate Gemini X-ray report: {exc}")
+
+
+@app.get("/api/xray/submissions/{submission_id}/report.pdf")
+def api_xray_pdf_report(
+    submission_id: str,
+    generate_ai: bool = Query(default=True),
+    token: Optional[str] = Query(default=None),
+    authorization: Optional[str] = Header(default=None),
+) -> Response:
+    auth_token = _extract_token(authorization) or token
+    user = authenticate_token(auth_token)
+    if not user:
+        raise HTTPException(status_code=401, detail="Authentication required.")
+    item = get_xray_submission(submission_id, user["email"], user.get("account_type", "user"))
+    if not item:
+        raise HTTPException(status_code=404, detail="X-ray submission not found.")
+
+    ai_report = item.get("ai_report")
+    if (not ai_report or not ai_report.get("report")) and generate_ai and is_gemini_configured():
+        try:
+            ai_report = generate_xray_scan_report(item)
+            save_xray_ai_report(submission_id, ai_report)
+        except Exception:
+            ai_report = item.get("ai_report")
+
+    pdf_bytes = build_xray_pdf_report(item, ai_report=ai_report)
+    log_audit(
+        user["email"],
+        "Download X-Ray PDF Report",
+        f"Exported PDF report for {submission_id}",
+        category="ai_guide",
+    )
+    safe_id = "".join(ch for ch in submission_id if ch.isalnum() or ch in ("-", "_")) or "XRAY"
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="PulmoFuzzy_{safe_id}_Report.pdf"'},
+    )
 
 
 @app.get("/api/dataset/template", response_class=PlainTextResponse)

@@ -3,6 +3,8 @@ import pandas as pd
 import streamlit as st
 
 from config import XRAY_UPLOAD_DIR
+from src.ai.gemini_guide import generate_xray_scan_report, is_gemini_configured
+from src.ai.pdf_report import build_screening_pdf_report, build_xray_pdf_report
 from src.ui_theme import render_safety_ribbon, require_auth_gate
 from src.web_service import (
     XRAY_STATUS_LABELS,
@@ -10,6 +12,7 @@ from src.web_service import (
     get_screening_history,
     list_xray_submissions,
     review_xray_submission,
+    save_xray_ai_report,
 )
 
 st.set_page_config(page_title="Prediction Results & X-Ray Tracking · PulmoFuzzy AI", page_icon="🫁", layout="wide")
@@ -77,6 +80,31 @@ with tab_xray:
         st.subheader("Tracking Timeline")
         for ev in sub.get("tracking_history", []):
             st.write(f"- **{ev['status_label']}** — {ev['actor_name']} ({ev['actor_role']}): {ev['comment']}")
+
+        st.divider()
+        st.subheader("Download Full Patient Report (PDF)")
+        ai_rep = sub.get("ai_report")
+        if is_gemini_configured() and (not ai_rep or not ai_rep.get("report")):
+            if st.button("Generate Gemini AI Summary for Report", key=f"st_gen_ai_{sub['id']}"):
+                with st.spinner("Generating Gemini AI scan summary..."):
+                    try:
+                        ai_rep = generate_xray_scan_report(sub)
+                        save_xray_ai_report(sub["id"], ai_rep)
+                        st.success("AI scan summary attached to this report!")
+                        st.rerun()
+                    except Exception as exc:
+                        st.warning(f"Could not attach live Gemini summary: {exc}")
+        if ai_rep and ai_rep.get("report"):
+            with st.expander("Preview Attached Gemini AI Scan Report", expanded=False):
+                st.markdown(ai_rep["report"])
+        st.download_button(
+            "Download Full X-Ray & AI Report (PDF)",
+            data=build_xray_pdf_report(sub, ai_report=ai_rep),
+            file_name=f"PulmoFuzzy_{sub['id']}_Report.pdf",
+            mime="application/pdf",
+            type="primary",
+            key=f"st_pdf_xray_{sub['id']}",
+        )
 
         if is_doctor:
             st.divider()
@@ -147,7 +175,16 @@ with tab_sym:
         st.bar_chart(contrib_df.set_index("label")["impact"])
         st.dataframe(contrib_df, use_container_width=True, hide_index=True)
 
-        st.download_button(
+        c_dl1, c_dl2 = st.columns(2)
+        c_dl1.download_button(
+            "Download Screening Report (PDF)",
+            data=build_screening_pdf_report(rec),
+            file_name=f"PulmoFuzzy_{rec['id']}_Report.pdf",
+            mime="application/pdf",
+            type="primary",
+            key=f"st_pdf_scr_{rec['id']}",
+        )
+        c_dl2.download_button(
             "Download JSON Report",
             json.dumps(rec, indent=2),
             file_name=f"{rec['id']}_report.json",

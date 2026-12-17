@@ -169,6 +169,14 @@ def test_symptom_screening_and_logout(isolated_state):
     assert screen["result"]["score_percent"] > 50
     assert len(screen["result"]["contributions"]) == 7
 
+    scr_pdf = server.api_history_pdf_report(
+        record_id=screen["result"]["id"],
+        token=token,
+        authorization=None,
+    )
+    assert scr_pdf.media_type == "application/pdf"
+    assert scr_pdf.body.startswith(b"%PDF-")
+
     out = server.api_logout(authorization=auth_header)
     assert out["logged_out"] is True
     with pytest.raises(HTTPException) as exc_after:
@@ -221,3 +229,91 @@ def test_google_login_and_password_reset_flow(isolated_state):
         json={"email": "patient.google@gmail.com", "password": "NewSecurePassword9", "account_type": "user"},
     )
     assert login_ok.status_code == 200
+
+
+def test_gemini_patient_guide_and_xray_report_routes(isolated_state, monkeypatch):
+    import src.ai.gemini_guide as gemini_guide
+
+    client = TestClient(server.app)
+    reg = client.post(
+        "/api/auth/register",
+        json={
+            "email": "guide.user@tb-lab.org",
+            "password": "Password123",
+            "full_name": "Guide Patient",
+            "account_type": "user",
+        },
+    ).json()
+    headers = {"Authorization": f"Bearer {reg['token']}"}
+
+    png_bytes = _make_synthetic_xray_png()
+    up = client.post(
+        "/api/xray/upload",
+        headers=headers,
+        files={"file": ("chest_scan.png", png_bytes, "image/png")},
+        data={"case_label": "Guide-XRay-Test", "notes": "2 week cough"},
+    ).json()["submission"]
+
+    captured = {}
+
+    def fake_ask(question, submission=None, previous_interaction_id=None, include_images=True):
+        captured["question"] = question
+        captured["submission_id"] = submission["id"] if submission else None
+        captured["include_images"] = include_images
+        return {
+            "answer": "Mocked Gemini explanation grounded in scan metrics.",
+            "interaction_id": "int_mock_123",
+            "model": gemini_guide.GEMINI_MODEL,
+            "attached_scan_id": submission["id"] if submission else None,
+            "attached_scan_label": submission["case_label"] if submission else None,
+            "images_attached": 2 if submission and include_images else 0,
+        }
+
+    monkeypatch.setattr(server, "ask_gemini_patient_guide", fake_ask)
+    monkeypatch.setattr(
+        server,
+        "generate_xray_scan_report",
+        lambda sub: {
+            "report": f"## Scan Report for {sub['id']}\nScore: {sub['combined_score_percent']}%",
+            "interaction_id": "int_rep_456",
+            "model": gemini_guide.GEMINI_MODEL,
+            "submission_id": sub["id"],
+            "case_label": sub["case_label"],
+            "score_percent": sub["combined_score_percent"],
+            "class_label": sub["class_label"],
+            "images_attached": 2,
+        },
+    )
+
+    st_resp = client.get("/api/guide/status", headers=headers)
+    assert st_resp.status_code == 200
+    assert st_resp.json()["scan_count"] == 1
+
+    ask_resp = client.post(
+        "/api/guide/ask",
+        headers=headers,
+        json={"question": "How does TB affect the lungs based on my scan?"},
+    )
+    assert ask_resp.status_code == 200
+    assert ask_resp.json()["attached_scan_id"] == up["id"]
+    assert ask_resp.json()["images_attached"] == 2
+    assert captured["submission_id"] == up["id"]
+
+    rep_resp = client.post(
+        "/api/guide/xray-report",
+        headers=headers,
+        json={"submission_id": up["id"]},
+    )
+    assert rep_resp.status_code == 200
+    assert up["id"] in rep_resp.json()["report"]
+
+    # Download complete PDF report containing X-ray images, metrics, and persisted Gemini AI report
+    assert client.get(f"/api/xray/submissions/{up['id']}/report.pdf").status_code == 401
+    pdf_resp = client.get(
+        f"/api/xray/submissions/{up['id']}/report.pdf?generate_ai=false",
+        headers=headers,
+    )
+    assert pdf_resp.status_code == 200
+    assert pdf_resp.headers["content-type"] == "application/pdf"
+    assert pdf_resp.content.startswith(b"%PDF-")
+    assert len(pdf_resp.content) > 1500

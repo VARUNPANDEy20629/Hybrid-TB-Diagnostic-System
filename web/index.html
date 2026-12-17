@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -10,11 +11,12 @@
       if (savedTheme === "light" || savedTheme === "dark") {
         document.querySelector('meta[name="color-scheme"]').content = savedTheme;
       }
-    } catch (_) {}
+    } catch (_) { }
   </script>
   <title>PulmoFuzzy AI · Hybrid TB Care &amp; Diagnostics</title>
-  <link rel="stylesheet" href="/static/styles.css?v=split-auth-v2">
+  <link rel="stylesheet" href="/static/styles.css?v=homecare-v4">
 </head>
+
 <body>
   <!-- Live region for announcements -->
   <div id="toast-region" class="toast-region" role="status" aria-live="polite" aria-atomic="true"></div>
@@ -29,17 +31,20 @@
             <svg class="brand-icon" width="36" height="36" viewBox="0 0 36 36" fill="none" aria-hidden="true">
               <defs>
                 <linearGradient id="pf-logo-grad-auth" x1="0" y1="0" x2="36" y2="36" gradientUnits="userSpaceOnUse">
-                  <stop offset="0%" stop-color="#4f46e5"/>
-                  <stop offset="100%" stop-color="#0d9488"/>
+                  <stop offset="0%" stop-color="#4f46e5" />
+                  <stop offset="100%" stop-color="#0d9488" />
                 </linearGradient>
               </defs>
-              <rect x="2" y="2" width="32" height="32" rx="10" fill="url(#pf-logo-grad-auth)"/>
-              <path d="M18 8.5L25.5 11.5V17.5C25.5 22.1 22.3 25.9 18 27.5C13.7 25.9 10.5 22.1 10.5 17.5V11.5L18 8.5Z" stroke="rgba(255,255,255,0.45)" stroke-width="1.4" stroke-linejoin="round"/>
-              <path d="M12.5 18.2H15.2L16.8 14.5L19.1 21.8L20.8 18.2H23.5" stroke="#ffffff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+              <rect x="2" y="2" width="32" height="32" rx="10" fill="url(#pf-logo-grad-auth)" />
+              <path d="M18 8.5L25.5 11.5V17.5C25.5 22.1 22.3 25.9 18 27.5C13.7 25.9 10.5 22.1 10.5 17.5V11.5L18 8.5Z"
+                stroke="rgba(255,255,255,0.45)" stroke-width="1.4" stroke-linejoin="round" />
+              <path d="M12.5 18.2H15.2L16.8 14.5L19.1 21.8L20.8 18.2H23.5" stroke="#ffffff" stroke-width="2.1"
+                stroke-linecap="round" stroke-linejoin="round" />
             </svg>
             <span>PulmoFuzzy<sup>AI</sup></span>
           </div>
-          <button id="auth-theme-toggle" type="button" class="btn btn-ghost btn-sm theme-toggle-btn" aria-label="Toggle color theme">
+          <button id="auth-theme-toggle" type="button" class="btn btn-ghost btn-sm theme-toggle-btn"
+            aria-label="Toggle color theme">
             <span class="theme-icon-sun" aria-hidden="true">☀</span>
             <span class="theme-icon-moon" aria-hidden="true">☾</span>
             <span class="theme-label-text">Theme</span>
@@ -66,10 +71,14 @@
             <div class="social-auth-row">
               <button id="google-login-btn" type="button" class="social-pill-btn">
                 <svg class="google-g-icon" viewBox="0 0 24 24" aria-hidden="true">
-                  <path fill="#EA4335" d="M12 10.2v3.9h5.4c-.2 1.3-1.5 3.8-5.4 3.8-3.3 0-6-2.7-6-6s2.7-6 6-6c1.9 0 3.1.8 3.8 1.5l2.6-2.5C16.8 3.4 14.6 2.5 12 2.5 6.8 2.5 2.5 6.8 2.5 12s4.3 9.5 9.5 9.5c5.5 0 9.1-3.9 9.1-9.3 0-.6-.1-1.1-.2-1.6H12z"/>
-                  <path fill="#34A853" d="M3.6 7.4l3.2 2.3C7.7 7.7 9.7 6.3 12 6.3c1.9 0 3.1.8 3.8 1.5l2.6-2.5C16.8 3.4 14.6 2.5 12 2.5 8.3 2.5 5.1 4.6 3.6 7.4z"/>
-                  <path fill="#FBBC05" d="M12 21.5c2.5 0 4.7-.8 6.3-2.3l-2.9-2.4c-.8.6-1.9 1-3.4 1-2.6 0-4.8-1.7-5.6-4.1l-3.2 2.5c1.5 3.1 4.8 5.3 8.8 5.3z"/>
-                  <path fill="#4285F4" d="M21.1 12.2c0-.6-.1-1.1-.2-1.6H12v3.9h5.4c-.3 1.4-1.1 2.4-2 3.1l2.9 2.4c1.7-1.6 2.8-4 2.8-7.8z"/>
+                  <path fill="#EA4335"
+                    d="M12 10.2v3.9h5.4c-.2 1.3-1.5 3.8-5.4 3.8-3.3 0-6-2.7-6-6s2.7-6 6-6c1.9 0 3.1.8 3.8 1.5l2.6-2.5C16.8 3.4 14.6 2.5 12 2.5 6.8 2.5 2.5 6.8 2.5 12s4.3 9.5 9.5 9.5c5.5 0 9.1-3.9 9.1-9.3 0-.6-.1-1.1-.2-1.6H12z" />
+                  <path fill="#34A853"
+                    d="M3.6 7.4l3.2 2.3C7.7 7.7 9.7 6.3 12 6.3c1.9 0 3.1.8 3.8 1.5l2.6-2.5C16.8 3.4 14.6 2.5 12 2.5 8.3 2.5 5.1 4.6 3.6 7.4z" />
+                  <path fill="#FBBC05"
+                    d="M12 21.5c2.5 0 4.7-.8 6.3-2.3l-2.9-2.4c-.8.6-1.9 1-3.4 1-2.6 0-4.8-1.7-5.6-4.1l-3.2 2.5c1.5 3.1 4.8 5.3 8.8 5.3z" />
+                  <path fill="#4285F4"
+                    d="M21.1 12.2c0-.6-.1-1.1-.2-1.6H12v3.9h5.4c-.3 1.4-1.1 2.4-2 3.1l2.9 2.4c1.7-1.6 2.8-4 2.8-7.8z" />
                 </svg>
                 <span>Login with Google</span>
               </button>
@@ -80,7 +89,8 @@
             <form id="login-form" class="stack-form auth-pill-form" novalidate>
               <div class="form-field">
                 <label for="login-email">Email <span aria-hidden="true">*</span></label>
-                <input id="login-email" name="email" type="email" autocomplete="username" inputmode="email" placeholder="example@domain.com" required>
+                <input id="login-email" name="email" type="email" autocomplete="username" inputmode="email"
+                  placeholder="example@domain.com" required>
               </div>
 
               <div class="form-field">
@@ -89,14 +99,17 @@
                   <button id="open-forgot-btn" type="button" class="link-btn link-xs">Forgot password?</button>
                 </div>
                 <div class="password-wrap">
-                  <input id="login-password" name="password" type="password" autocomplete="current-password" minlength="6" placeholder="min 6 chars" required>
-                  <button type="button" class="password-toggle" data-target="login-password" aria-pressed="false" aria-label="Show password">Show</button>
+                  <input id="login-password" name="password" type="password" autocomplete="current-password"
+                    minlength="6" placeholder="min 6 chars" required>
+                  <button type="button" class="password-toggle" data-target="login-password" aria-pressed="false"
+                    aria-label="Show password">Show</button>
                 </div>
               </div>
 
               <label class="terms-check-row">
                 <input id="login-terms-check" type="checkbox" checked required>
-                <span>I hereby agree to the <button id="open-terms-btn" type="button" class="link-btn inline-link">Terms &amp; Research Notice</button> of PulmoFuzzy AI</span>
+                <span>I hereby agree to the <button id="open-terms-btn" type="button" class="link-btn inline-link">Terms
+                    &amp; Research Notice</button> of PulmoFuzzy AI</span>
               </label>
 
               <div id="login-error" class="form-error" role="alert" hidden></div>
@@ -136,10 +149,14 @@
             <div class="social-auth-row">
               <button id="google-register-btn" type="button" class="social-pill-btn">
                 <svg class="google-g-icon" viewBox="0 0 24 24" aria-hidden="true">
-                  <path fill="#EA4335" d="M12 10.2v3.9h5.4c-.2 1.3-1.5 3.8-5.4 3.8-3.3 0-6-2.7-6-6s2.7-6 6-6c1.9 0 3.1.8 3.8 1.5l2.6-2.5C16.8 3.4 14.6 2.5 12 2.5 6.8 2.5 2.5 6.8 2.5 12s4.3 9.5 9.5 9.5c5.5 0 9.1-3.9 9.1-9.3 0-.6-.1-1.1-.2-1.6H12z"/>
-                  <path fill="#34A853" d="M3.6 7.4l3.2 2.3C7.7 7.7 9.7 6.3 12 6.3c1.9 0 3.1.8 3.8 1.5l2.6-2.5C16.8 3.4 14.6 2.5 12 2.5 8.3 2.5 5.1 4.6 3.6 7.4z"/>
-                  <path fill="#FBBC05" d="M12 21.5c2.5 0 4.7-.8 6.3-2.3l-2.9-2.4c-.8.6-1.9 1-3.4 1-2.6 0-4.8-1.7-5.6-4.1l-3.2 2.5c1.5 3.1 4.8 5.3 8.8 5.3z"/>
-                  <path fill="#4285F4" d="M21.1 12.2c0-.6-.1-1.1-.2-1.6H12v3.9h5.4c-.3 1.4-1.1 2.4-2 3.1l2.9 2.4c1.7-1.6 2.8-4 2.8-7.8z"/>
+                  <path fill="#EA4335"
+                    d="M12 10.2v3.9h5.4c-.2 1.3-1.5 3.8-5.4 3.8-3.3 0-6-2.7-6-6s2.7-6 6-6c1.9 0 3.1.8 3.8 1.5l2.6-2.5C16.8 3.4 14.6 2.5 12 2.5 6.8 2.5 2.5 6.8 2.5 12s4.3 9.5 9.5 9.5c5.5 0 9.1-3.9 9.1-9.3 0-.6-.1-1.1-.2-1.6H12z" />
+                  <path fill="#34A853"
+                    d="M3.6 7.4l3.2 2.3C7.7 7.7 9.7 6.3 12 6.3c1.9 0 3.1.8 3.8 1.5l2.6-2.5C16.8 3.4 14.6 2.5 12 2.5 8.3 2.5 5.1 4.6 3.6 7.4z" />
+                  <path fill="#FBBC05"
+                    d="M12 21.5c2.5 0 4.7-.8 6.3-2.3l-2.9-2.4c-.8.6-1.9 1-3.4 1-2.6 0-4.8-1.7-5.6-4.1l-3.2 2.5c1.5 3.1 4.8 5.3 8.8 5.3z" />
+                  <path fill="#4285F4"
+                    d="M21.1 12.2c0-.6-.1-1.1-.2-1.6H12v3.9h5.4c-.3 1.4-1.1 2.4-2 3.1l2.9 2.4c1.7-1.6 2.8-4 2.8-7.8z" />
                 </svg>
                 <span>Sign up with Google</span>
               </button>
@@ -150,7 +167,8 @@
             <form id="register-form" class="stack-form auth-pill-form" novalidate>
               <div class="form-field">
                 <label for="reg-name">Full Name <span aria-hidden="true">*</span></label>
-                <input id="reg-name" name="full_name" type="text" autocomplete="name" minlength="2" placeholder="Aarav Sharma" required>
+                <input id="reg-name" name="full_name" type="text" autocomplete="name" minlength="2"
+                  placeholder="Aarav Sharma" required>
               </div>
 
               <div class="form-row-2">
@@ -160,20 +178,24 @@
                 </div>
                 <div class="form-field">
                   <label for="reg-dept">Department / Clinic</label>
-                  <input id="reg-dept" name="department" type="text" value="Self-Screening Portal" placeholder="Portal / Clinic">
+                  <input id="reg-dept" name="department" type="text" value="Self-Screening Portal"
+                    placeholder="Portal / Clinic">
                 </div>
               </div>
 
               <div class="form-field">
                 <label for="reg-email">Email Address <span aria-hidden="true">*</span></label>
-                <input id="reg-email" name="email" type="email" autocomplete="username" inputmode="email" placeholder="patient@domain.com" required>
+                <input id="reg-email" name="email" type="email" autocomplete="username" inputmode="email"
+                  placeholder="patient@domain.com" required>
               </div>
 
               <div class="form-field">
                 <label for="reg-password">Password (min 6 chars) <span aria-hidden="true">*</span></label>
                 <div class="password-wrap">
-                  <input id="reg-password" name="password" type="password" autocomplete="new-password" minlength="6" placeholder="Create a secure password" required>
-                  <button type="button" class="password-toggle" data-target="reg-password" aria-pressed="false" aria-label="Show password">Show</button>
+                  <input id="reg-password" name="password" type="password" autocomplete="new-password" minlength="6"
+                    placeholder="Create a secure password" required>
+                  <button type="button" class="password-toggle" data-target="reg-password" aria-pressed="false"
+                    aria-label="Show password">Show</button>
                 </div>
               </div>
 
@@ -232,8 +254,10 @@
               <div class="form-field">
                 <label for="reset-new-password">New Password (min 6 chars) <span aria-hidden="true">*</span></label>
                 <div class="password-wrap">
-                  <input id="reset-new-password" type="password" autocomplete="new-password" minlength="6" placeholder="Enter new password" required>
-                  <button type="button" class="password-toggle" data-target="reset-new-password" aria-pressed="false" aria-label="Show password">Show</button>
+                  <input id="reset-new-password" type="password" autocomplete="new-password" minlength="6"
+                    placeholder="Enter new password" required>
+                  <button type="button" class="password-toggle" data-target="reset-new-password" aria-pressed="false"
+                    aria-label="Show password">Show</button>
                 </div>
               </div>
 
@@ -257,7 +281,8 @@
 
       <!-- Right Column: Visual Showcase Panel -->
       <div class="auth-visual-col">
-        <img class="auth-visual-img" src="/static/assets/login-hero.jpg" alt="Doctor and patient reviewing a chest X-ray together">
+        <img class="auth-visual-img" src="/static/assets/login-hero.jpg"
+          alt="Doctor and patient reviewing a chest X-ray together">
         <div class="auth-visual-scrim"></div>
         <div class="auth-visual-top">
           <div id="auth-visual-headline" class="auth-visual-headline">
@@ -269,7 +294,8 @@
         <div class="auth-glass-story">
           <strong id="auth-story-title">Patient &amp; Doctor Connected</strong>
           <p id="auth-story-body">
-            "Upload a chest X-ray in seconds, inspect transparent lung-zone opacity maps, and receive tracked clinical review notes directly from a doctor."
+            "Upload a chest X-ray in seconds, inspect transparent lung-zone opacity maps, and receive tracked clinical
+            review notes directly from a doctor."
           </p>
           <button id="auth-story-cta" type="button" class="story-cta-pill">
             <span>Enter Patient Demo</span>
@@ -291,20 +317,23 @@
           <svg class="brand-icon" width="36" height="36" viewBox="0 0 36 36" fill="none" aria-hidden="true">
             <defs>
               <linearGradient id="pf-logo-grad-side" x1="0" y1="0" x2="36" y2="36" gradientUnits="userSpaceOnUse">
-                <stop offset="0%" stop-color="#4f46e5"/>
-                <stop offset="100%" stop-color="#0d9488"/>
+                <stop offset="0%" stop-color="#4f46e5" />
+                <stop offset="100%" stop-color="#0d9488" />
               </linearGradient>
             </defs>
-            <rect x="2" y="2" width="32" height="32" rx="10" fill="url(#pf-logo-grad-side)"/>
-            <path d="M18 8.5L25.5 11.5V17.5C25.5 22.1 22.3 25.9 18 27.5C13.7 25.9 10.5 22.1 10.5 17.5V11.5L18 8.5Z" stroke="rgba(255,255,255,0.45)" stroke-width="1.4" stroke-linejoin="round"/>
-            <path d="M12.5 18.2H15.2L16.8 14.5L19.1 21.8L20.8 18.2H23.5" stroke="#ffffff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+            <rect x="2" y="2" width="32" height="32" rx="10" fill="url(#pf-logo-grad-side)" />
+            <path d="M18 8.5L25.5 11.5V17.5C25.5 22.1 22.3 25.9 18 27.5C13.7 25.9 10.5 22.1 10.5 17.5V11.5L18 8.5Z"
+              stroke="rgba(255,255,255,0.45)" stroke-width="1.4" stroke-linejoin="round" />
+            <path d="M12.5 18.2H15.2L16.8 14.5L19.1 21.8L20.8 18.2H23.5" stroke="#ffffff" stroke-width="2.1"
+              stroke-linecap="round" stroke-linejoin="round" />
           </svg>
           <div>
             <div class="brand-name">PulmoFuzzy AI</div>
             <div id="sidebar-brand-sub" class="brand-sub">Patient Care Portal</div>
           </div>
         </div>
-        <button id="sidebar-close-btn" type="button" class="btn btn-ghost btn-icon mobile-only" aria-label="Close navigation">✕</button>
+        <button id="sidebar-close-btn" type="button" class="btn btn-ghost btn-icon mobile-only"
+          aria-label="Close navigation">✕</button>
       </div>
 
       <nav class="sidebar-nav" aria-label="Workspace sections">
@@ -374,7 +403,8 @@
     <div class="main-column">
       <header class="topbar">
         <div class="topbar-left">
-          <button id="mobile-menu-btn" type="button" class="btn btn-ghost btn-icon mobile-only" aria-label="Open navigation">☰</button>
+          <button id="mobile-menu-btn" type="button" class="btn btn-ghost btn-icon mobile-only"
+            aria-label="Open navigation">☰</button>
           <div>
             <h1 id="page-title" class="page-title">Overview Dashboard</h1>
             <p id="page-subtitle" class="page-subtitle">Real-time hybrid screening metrics and system health</p>
@@ -388,7 +418,8 @@
             <span id="engine-status-text">Checking engine...</span>
           </div>
 
-          <button id="header-theme-toggle" type="button" class="btn btn-outline btn-sm theme-toggle-btn" aria-label="Switch color theme">
+          <button id="header-theme-toggle" type="button" class="btn btn-outline btn-sm theme-toggle-btn"
+            aria-label="Switch color theme">
             <span class="theme-icon-sun" aria-hidden="true">☀</span>
             <span class="theme-icon-moon" aria-hidden="true">☾</span>
             <span id="header-theme-label">Theme</span>
@@ -408,159 +439,271 @@
       <div class="clinical-ribbon" role="note">
         <span class="ribbon-badge">⚠ Research Prototype</span>
         <span class="ribbon-text">
-          Not a clinical diagnostic device. Outputs represent dataset/fuzzy patterns only — consult a qualified clinician for TB testing.
+          Not a clinical diagnostic device. Outputs represent dataset/fuzzy patterns only — consult a qualified
+          clinician for TB testing.
         </span>
         <button type="button" class="link-btn" data-nav="about">Read safety protocol →</button>
       </div>
 
       <main id="main-content" class="main-content">
-        <!-- PAGE 1: OVERVIEW (Distinct Patient vs Doctor Dashboards) -->
+        <!-- PAGE 1: OVERVIEW (Reference Bento Layout with 3D Lungs) -->
         <section id="page-overview" class="page-section is-active" aria-labelledby="page-title">
           <!-- PATIENT OVERVIEW -->
-          <div id="overview-patient-view" class="patient-only">
-            <div class="portal-hero-banner is-patient">
-              <div>
-                <span class="pill-tag">Patient Care Portal</span>
-                <h2 id="patient-welcome-title">Welcome to Your Lung Screening Portal</h2>
-                <p>Upload your chest X-ray for automated lung-zone pattern analysis, check symptoms, and track clinical notes from a reviewing doctor.</p>
+          <div id="overview-patient-view" class="patient-only hc-canvas">
+            <div class="hc-top-strip">
+              <div class="hc-nav-pills" role="navigation" aria-label="Patient quick tabs">
+                <button type="button" class="hc-pill is-active" data-nav="overview">◈ Dashboard</button>
+                <button type="button" class="hc-pill" data-nav="xray">🩻 X-Ray Scan</button>
+                <button type="button" class="hc-pill" data-nav="screening">✚ Symptoms</button>
+                <button type="button" class="hc-pill" data-nav="patient-guide">✦ AI Report &amp; PDF</button>
               </div>
-              <div class="portal-hero-actions">
-                <button type="button" class="btn btn-primary" data-nav="xray">🩻 Upload Chest X-Ray</button>
-                <button type="button" class="btn btn-outline" data-nav="patient-guide">✦ Ask Patient Q&amp;A</button>
+              <div class="hc-user-cluster">
+                <div class="hc-user-meta">
+                  <strong id="pt-hc-name">Patient</strong>
+                  <small id="pt-hc-location">Patient Care Portal</small>
+                </div>
+                <div id="pt-hc-avatar" class="hc-avatar">P</div>
+                <button type="button" class="hc-circle-btn" data-nav="xray" title="Upload Chest X-Ray"
+                  aria-label="Upload Chest X-Ray">🔍</button>
+                <button type="button" class="hc-circle-btn hc-bell-btn" data-nav="patient-guide"
+                  title="AI Scan Report &amp; Alerts" aria-label="AI Scan Report">
+                  🔔<span id="pt-bell-dot" class="hc-bell-dot" hidden></span>
+                </button>
               </div>
             </div>
 
-            <div class="kpi-grid">
-              <article class="kpi-card">
-                <div class="kpi-label">My Uploaded X-Rays</div>
-                <div id="pt-kpi-xrays" class="kpi-value">0</div>
-                <div id="pt-kpi-xrays-sub" class="kpi-foot">Awaiting first upload</div>
-              </article>
-              <article class="kpi-card">
-                <div class="kpi-label">Doctor Reviewed</div>
-                <div id="pt-kpi-reviewed" class="kpi-value">0</div>
-                <div class="kpi-foot">Scans with clinician feedback</div>
-              </article>
-              <article class="kpi-card">
-                <div class="kpi-label">My Symptom Checks</div>
-                <div id="pt-kpi-screenings" class="kpi-value">0</div>
-                <div class="kpi-foot">Saved self-assessments</div>
-              </article>
-              <article class="kpi-card">
-                <div class="kpi-label">Latest Review Status</div>
-                <div id="pt-kpi-latest-status" class="kpi-value kpi-value-sm">—</div>
-                <div class="kpi-foot">Updated live from Doctor Portal</div>
-              </article>
-            </div>
-
-            <div class="grid-2">
-              <article class="panel">
-                <div class="panel-header">
-                  <div>
-                    <h2>Latest Doctor Feedback &amp; X-Ray Status</h2>
-                    <p class="panel-desc">Real-time updates from the reviewing clinician</p>
-                  </div>
-                  <button type="button" class="btn btn-outline btn-sm" data-nav="xray">Open X-Ray Tracker</button>
+            <div class="hc-dashboard-grid">
+              <!-- Left Hero Column: Greeting + 3D Lungs + Floating Card + 3 Research Cards -->
+              <div class="hc-hero-col">
+                <div class="hc-greeting">
+                  <h2 id="patient-welcome-title">Hello, Patient!</h2>
+                  <p>How are your lungs feeling today?</p>
                 </div>
-                <div id="patient-latest-feedback"></div>
-              </article>
 
-              <article class="panel">
-                <div class="panel-header">
-                  <div>
-                    <h2>Patient Next Steps</h2>
-                    <p class="panel-desc">Helpful tools for preparing for your visit</p>
+                <div class="hc-lungs-stage">
+                  <img class="hc-lungs-img" src="/static/assets/lungs-hero.jpg"
+                    alt="3D anatomical human lungs pulmonary overview">
+                  <div class="hc-vital-float">
+                    <div class="hc-vital-float-head">
+                      <span class="hc-vital-dot" aria-hidden="true">🫁</span>
+                      <span>Pulmonary Index</span>
+                      <strong id="pt-float-score">—</strong>
+                    </div>
+                    <svg class="hc-wave-svg" viewBox="0 0 180 42" aria-hidden="true">
+                      <path
+                        d="M2 24 L26 24 L36 18 L44 26 L56 8 L66 36 L76 14 L86 24 L108 24 L118 16 L128 28 L138 11 L148 31 L158 24 L178 24"
+                        fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"
+                        stroke-linejoin="round" />
+                    </svg>
+                    <small id="pt-float-sub" class="muted-text">Upload X-ray to track</small>
                   </div>
                 </div>
-                <div class="quick-actions-list">
-                  <button type="button" class="quick-action-card" data-nav="xray">
-                    <span class="qa-icon" aria-hidden="true">🩻</span>
-                    <span>
-                      <strong>Upload New Chest X-Ray</strong>
-                      <small>See TB pattern % and send to Doctor Review Queue</small>
-                    </span>
+
+                <div class="hc-zone-strip">
+                  <button type="button" class="hc-zone-card" data-nav="xray">
+                    <span class="hc-zone-tag">Scan</span>
+                    <strong>Upper Lungs</strong>
+                    <div class="hc-zone-icon" aria-hidden="true">🫁</div>
+                    <span id="pt-zone-opacity" class="hc-zone-stat">0 / 0</span>
                   </button>
-                  <button type="button" class="quick-action-card" data-nav="screening">
-                    <span class="qa-icon" aria-hidden="true">✚</span>
-                    <span>
-                      <strong>Run Symptom Self-Check</strong>
-                      <small>Log cough duration, fever, night sweats, and fatigue</small>
-                    </span>
+                  <button type="button" class="hc-zone-card" data-nav="xray">
+                    <span class="hc-zone-tag">ROI Map</span>
+                    <strong>Asymmetry</strong>
+                    <div class="hc-zone-icon is-teal" aria-hidden="true">🩻</div>
+                    <span id="pt-zone-asym" class="hc-zone-stat">—</span>
                   </button>
-                  <button type="button" class="quick-action-card" data-nav="patient-guide">
-                    <span class="qa-icon" aria-hidden="true">✦</span>
-                    <span>
-                      <strong>Patient Q&amp;A &amp; Demo Visit</strong>
-                      <small>Learn about TB testing and clinician appointment prep</small>
-                    </span>
+                  <button type="button" class="hc-zone-card" data-nav="patient-guide">
+                    <span class="hc-zone-tag">Gemini AI</span>
+                    <strong>PDF Report</strong>
+                    <div class="hc-zone-icon is-indigo" aria-hidden="true">✦</div>
+                    <span id="pt-zone-reviewed" class="hc-zone-stat">0 / 0</span>
                   </button>
                 </div>
-              </article>
+              </div>
+
+              <!-- Right Bento Grid (2x2) -->
+              <div class="hc-bento-grid">
+                <article class="hc-card">
+                  <div class="hc-card-head">
+                    <div>
+                      <h3>TB Pattern Score</h3>
+                      <p>Recent X-ray &amp; symptom trend</p>
+                    </div>
+                    <span id="pt-trend-pill" class="hc-mini-pill">By scan ▾</span>
+                  </div>
+                  <div id="pt-trend-chart" class="hc-chart-wrap"></div>
+                </article>
+
+                <article class="hc-card">
+                  <div class="hc-card-head">
+                    <div>
+                      <h3>Lung Zone Vitals</h3>
+                      <p>Opacity &amp; asymmetry</p>
+                    </div>
+                    <button type="button" class="hc-arrow-btn" data-nav="xray"
+                      aria-label="Open X-Ray Analysis">↗</button>
+                  </div>
+                  <div id="pt-vitals-chart" class="hc-vitals-wrap"></div>
+                </article>
+
+                <article class="hc-card hc-card-tall">
+                  <div class="hc-card-head">
+                    <div>
+                      <h3>My X-Ray Scans</h3>
+                      <p>Click any scan to track or export PDF</p>
+                    </div>
+                    <button type="button" class="btn btn-ghost btn-sm" data-nav="xray">+ Upload</button>
+                  </div>
+                  <div id="pt-pill-list" class="hc-pill-list"></div>
+                  <div class="hc-sub-alert">
+                    <div class="hc-sub-alert-title">🩺 Latest Doctor Feedback</div>
+                    <div id="patient-latest-feedback" class="hc-sub-alert-body"></div>
+                  </div>
+                </article>
+
+                <article class="hc-card hc-card-tall">
+                  <div class="hc-card-head">
+                    <div>
+                      <h3>Care &amp; Review Track</h3>
+                      <p>Clinician status &amp; PDF reports</p>
+                    </div>
+                    <button type="button" class="btn btn-ghost btn-sm" data-nav="patient-guide">AI Guide ▾</button>
+                  </div>
+                  <div id="pt-week-strip" class="hc-week-strip"></div>
+                  <div id="pt-schedule-list" class="hc-schedule-list"></div>
+                </article>
+              </div>
             </div>
           </div>
 
           <!-- DOCTOR OVERVIEW -->
-          <div id="overview-doctor-view" class="doctor-only" hidden>
-            <div class="portal-hero-banner is-doctor">
-              <div>
-                <span class="pill-tag">Clinician Diagnostic Workbench</span>
-                <h2 id="doctor-welcome-title">Patient Triage &amp; X-Ray Review Center</h2>
-                <p>Inspect incoming patient chest X-rays, review exposure-invariant opacity heatmaps, and publish clinical verdicts back to patient trackers.</p>
+          <div id="overview-doctor-view" class="doctor-only hc-canvas" hidden>
+            <div class="hc-top-strip">
+              <div class="hc-nav-pills" role="navigation" aria-label="Doctor quick tabs">
+                <button type="button" class="hc-pill is-active" data-nav="overview">◈ Dashboard</button>
+                <button type="button" class="hc-pill" data-nav="doctor-queue">🩺 Review Queue</button>
+                <button type="button" class="hc-pill" data-nav="xray">🩻 Test X-Ray</button>
+                <button type="button" class="hc-pill" data-nav="insights">◩ Model Studio</button>
               </div>
-              <div class="portal-hero-actions">
-                <button type="button" class="btn btn-primary" data-nav="doctor-queue">🩺 Open Review Queue</button>
-                <button type="button" class="btn btn-outline" data-nav="insights">◩ Model &amp; Dataset</button>
+              <div class="hc-user-cluster">
+                <div class="hc-user-meta">
+                  <strong id="doc-hc-name">Clinician</strong>
+                  <small id="doc-hc-dept">Doctor Workbench</small>
+                </div>
+                <div id="doc-hc-avatar" class="hc-avatar is-doc">D</div>
+                <button type="button" class="hc-circle-btn" data-nav="doctor-queue" title="Search Queue"
+                  aria-label="Search Review Queue">🔍</button>
+                <button type="button" class="hc-circle-btn hc-bell-btn" data-nav="doctor-queue"
+                  title="Pending Patient X-Rays" aria-label="Pending Queue">
+                  🔔<span id="doc-bell-dot" class="hc-bell-dot" hidden></span>
+                </button>
               </div>
             </div>
 
-            <div class="kpi-grid">
-              <article class="kpi-card">
-                <div class="kpi-label">Patient X-Rays</div>
-                <div id="kpi-xray-total" class="kpi-value">0</div>
-                <div id="kpi-xray-sub" class="kpi-foot">0 pending doctor review</div>
-              </article>
-              <article class="kpi-card">
-                <div class="kpi-label">Follow-Up Flagged</div>
-                <div id="doc-kpi-followup" class="kpi-value kpi-accent-warn">0</div>
-                <div class="kpi-foot">Cases marked Follow-up Recommended</div>
-              </article>
-              <article class="kpi-card">
-                <div class="kpi-label">Clinical Screenings</div>
-                <div id="kpi-total" class="kpi-value">0</div>
-                <div id="kpi-flagged" class="kpi-foot">0 TB-labelled cases</div>
-              </article>
-              <article class="kpi-card">
-                <div class="kpi-label">Inference Engine</div>
-                <div id="kpi-engine" class="kpi-value kpi-value-sm">Fuzzy Demo</div>
-                <div id="kpi-engine-sub" class="kpi-foot">25 fuzzy + raw features active</div>
-              </article>
+            <div class="hc-dashboard-grid">
+              <!-- Left Hero Column: Greeting + 3D Lungs + Triage Card + 3 Summary Cards -->
+              <div class="hc-hero-col">
+                <div class="hc-greeting">
+                  <h2 id="doctor-welcome-title">Hello, Doctor!</h2>
+                  <p>Clinical pulmonary triage &amp; patient X-ray queue</p>
+                </div>
+
+                <div class="hc-lungs-stage">
+                  <img class="hc-lungs-img" src="/static/assets/lungs-hero.jpg"
+                    alt="3D anatomical human lungs diagnostic reference">
+                  <div class="hc-vital-float">
+                    <div class="hc-vital-float-head">
+                      <span class="hc-vital-dot" aria-hidden="true">🩺</span>
+                      <span>Pending Queue</span>
+                      <strong id="doc-float-pending">0 scans</strong>
+                    </div>
+                    <svg class="hc-wave-svg" viewBox="0 0 180 42" aria-hidden="true">
+                      <path
+                        d="M2 24 L26 24 L36 18 L44 26 L56 8 L66 36 L76 14 L86 24 L108 24 L118 16 L128 28 L138 11 L148 31 L158 24 L178 24"
+                        fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"
+                        stroke-linejoin="round" />
+                    </svg>
+                    <small id="doc-float-sub" class="muted-text">All patient uploads synced</small>
+                  </div>
+                </div>
+
+                <div class="hc-zone-strip">
+                  <button type="button" class="hc-zone-card" data-nav="doctor-queue">
+                    <span class="hc-zone-tag">Triage</span>
+                    <strong>Pending X-Rays</strong>
+                    <div class="hc-zone-icon" aria-hidden="true">🫁</div>
+                    <span id="kpi-xray-total" class="hc-zone-stat">0</span>
+                  </button>
+                  <button type="button" class="hc-zone-card" data-nav="doctor-queue">
+                    <span class="hc-zone-tag">Priority</span>
+                    <strong>Follow-Up</strong>
+                    <div class="hc-zone-icon is-teal" aria-hidden="true">⚠</div>
+                    <span id="doc-kpi-followup" class="hc-zone-stat">0</span>
+                  </button>
+                  <button type="button" class="hc-zone-card" data-nav="insights">
+                    <span class="hc-zone-tag">Engine</span>
+                    <strong id="kpi-engine">Fuzzy Demo</strong>
+                    <div class="hc-zone-icon is-indigo" aria-hidden="true">◩</div>
+                    <span id="kpi-total" class="hc-zone-stat">0</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Right Bento Grid (2x2) -->
+              <div class="hc-bento-grid">
+                <article class="hc-card">
+                  <div class="hc-card-head">
+                    <div>
+                      <h3>Cohort Pattern Trend</h3>
+                      <p>Recent screening &amp; X-ray scores</p>
+                    </div>
+                    <span id="kpi-flagged" class="hc-mini-pill">0 TB-labelled</span>
+                  </div>
+                  <div id="overview-chart-wrap" class="hc-chart-wrap"></div>
+                </article>
+
+                <article class="hc-card">
+                  <div class="hc-card-head">
+                    <div>
+                      <h3>Clinical Imaging Metrics</h3>
+                      <p id="kpi-xray-sub">0 pending · 0 reviewed</p>
+                    </div>
+                    <button type="button" class="hc-arrow-btn" data-nav="doctor-queue"
+                      aria-label="Open Doctor Queue">↗</button>
+                  </div>
+                  <div id="doc-vitals-chart" class="hc-vitals-wrap"></div>
+                </article>
+
+                <article class="hc-card hc-card-tall">
+                  <div class="hc-card-head">
+                    <div>
+                      <h3>Priority Review List</h3>
+                      <p>Click any patient scan to inspect &amp; review</p>
+                    </div>
+                    <button type="button" class="btn btn-ghost btn-sm" data-nav="doctor-queue">Full Queue →</button>
+                  </div>
+                  <div id="doc-pill-list" class="hc-pill-list"></div>
+                  <div class="hc-sub-alert">
+                    <div class="hc-sub-alert-title">⚕ Engine &amp; Triage Notes</div>
+                    <div id="kpi-engine-sub" class="hc-sub-alert-body">25 fuzzy + imaging features active</div>
+                  </div>
+                </article>
+
+                <article class="hc-card hc-card-tall">
+                  <div class="hc-card-head">
+                    <div>
+                      <h3>Patient X-Ray Schedule</h3>
+                      <p>Incoming uploads awaiting sign-off</p>
+                    </div>
+                    <button type="button" class="btn btn-ghost btn-sm" data-nav="history">Logs ▾</button>
+                  </div>
+                  <div id="doc-week-strip" class="hc-week-strip"></div>
+                  <div id="doctor-overview-queue" class="hc-schedule-list"></div>
+                </article>
+              </div>
             </div>
 
-            <div class="grid-2-1">
-              <article class="panel">
-                <div class="panel-header">
-                  <div>
-                    <h2>Incoming Patient X-Rays Awaiting Review</h2>
-                    <p class="panel-desc">Click Inspect to open the side-by-side scan &amp; heatmap viewer</p>
-                  </div>
-                  <button type="button" class="btn btn-outline btn-sm" data-nav="doctor-queue">Full Queue →</button>
-                </div>
-                <div id="doctor-overview-queue" class="table-wrap"></div>
-              </article>
-
-              <article class="panel">
-                <div class="panel-header">
-                  <div>
-                    <h2>Screening Score Trajectory</h2>
-                    <p class="panel-desc">Recent symptom model scores</p>
-                  </div>
-                  <button type="button" class="btn btn-ghost btn-sm" data-nav="screening">Lab</button>
-                </div>
-                <div id="overview-chart-wrap" class="chart-box"></div>
-              </article>
-            </div>
-
-            <article class="panel">
+            <article class="panel" style="margin-top:0.25rem;">
               <div class="panel-header">
                 <div>
                   <h2>Recent Symptom Screenings</h2>
@@ -594,11 +737,13 @@
                 <div class="form-row-2">
                   <div class="form-field">
                     <label for="case-label">Case Reference / Label (Non-PII)</label>
-                    <input id="case-label" name="case_label" type="text" placeholder="e.g., Study-Case-042" maxlength="80">
+                    <input id="case-label" name="case_label" type="text" placeholder="e.g., Study-Case-042"
+                      maxlength="80">
                   </div>
                   <div class="form-field">
                     <label for="cough-duration">Cough Duration (Weeks) <span aria-hidden="true">*</span></label>
-                    <input id="cough-duration" name="cough_duration_weeks" type="number" min="0" max="260" step="0.5" value="2.0" required>
+                    <input id="cough-duration" name="cough_duration_weeks" type="number" min="0" max="260" step="0.5"
+                      value="2.0" required>
                     <div class="chip-row">
                       <button type="button" class="chip-btn" data-weeks="0.5">0.5 wk</button>
                       <button type="button" class="chip-btn" data-weeks="2">2 wks</button>
@@ -615,7 +760,8 @@
 
                 <div class="form-field">
                   <label for="case-notes">Research Notes (Optional)</label>
-                  <textarea id="case-notes" name="notes" rows="2" placeholder="Optional non-identifying research observation..."></textarea>
+                  <textarea id="case-notes" name="notes" rows="2"
+                    placeholder="Optional non-identifying research observation..."></textarea>
                 </div>
 
                 <div id="screening-error" class="form-error" role="alert" hidden></div>
@@ -650,16 +796,50 @@
           </div>
         </section>
 
-        <!-- PATIENT Q&A GUIDE -->
+        <!-- PATIENT Q&A GUIDE (Gemini AI + X-Ray Scan Context) -->
         <section id="page-patient-guide" class="page-section" hidden>
           <article class="panel guide-intro">
             <div class="guide-avatar" aria-hidden="true">✦</div>
             <div>
-              <h2>Patient Q&amp;A Guide</h2>
-              <p class="panel-desc">Ask general questions about TB, testing, or preparing for a healthcare visit.</p>
+              <h2>Patient Q&amp;A Guide &amp; X-Ray Report</h2>
+              <p class="panel-desc">Powered by Gemini AI — ask about TB, lung impact, or get a detailed report on your
+                uploaded X-ray scan.</p>
             </div>
-            <button id="show-demo-booking-btn" type="button" class="btn btn-outline btn-sm">View demo appointment slots</button>
-            <span class="pill-tag pill-muted">Educational guide</span>
+            <button id="show-demo-booking-btn" type="button" class="btn btn-outline btn-sm">View demo appointment
+              slots</button>
+            <span id="guide-ai-badge" class="pill-tag">Gemini AI · Checking...</span>
+          </article>
+
+          <article class="panel guide-scan-bar">
+            <div class="guide-scan-row">
+              <div class="form-field" style="flex:1;min-width:240px;">
+                <label for="guide-scan-select">Attached Chest X-Ray Scan for AI Context</label>
+                <select id="guide-scan-select">
+                  <option value="">No X-ray uploaded yet — General TB Q&amp;A</option>
+                </select>
+              </div>
+              <div class="guide-scan-actions">
+                <button id="generate-xray-report-btn" type="button" class="btn btn-primary">✦ Generate X-Ray Scan
+                  Report</button>
+                <button type="button" class="btn btn-outline" data-nav="xray">Upload X-Ray</button>
+              </div>
+            </div>
+          </article>
+
+          <article id="guide-report-panel" class="panel guide-report-panel" hidden>
+            <div class="panel-header">
+              <div>
+                <h2 id="guide-report-title">Gemini AI Chest X-Ray Scan Report</h2>
+                <p id="guide-report-meta" class="panel-desc"></p>
+              </div>
+              <div class="toolbar-row">
+                <button id="guide-report-pdf-btn" type="button" class="btn btn-primary btn-sm">⬇ Download PDF Report</button>
+                <button id="guide-report-download-btn" type="button" class="btn btn-outline btn-sm">⬇ Markdown</button>
+                <button id="guide-report-print-btn" type="button" class="btn btn-outline btn-sm">⎙ Print</button>
+                <button id="guide-report-close-btn" type="button" class="btn btn-ghost btn-sm">Close</button>
+              </div>
+            </div>
+            <div id="guide-report-body" class="guide-report-body"></div>
           </article>
 
           <article id="demo-booking-panel" class="panel guide-booking-panel" hidden>
@@ -671,8 +851,10 @@
               <button id="hide-demo-booking-btn" type="button" class="btn btn-ghost btn-sm">Close</button>
             </div>
             <div class="guide-booking-notice" role="note">
-              <strong>Prototype only:</strong> No clinic or doctor is connected. These sample slots are not real availability.
-              Previewing a booking will not reserve an appointment or send information. For a real visit, contact your clinic directly.
+              <strong>Prototype only:</strong> No clinic or doctor is connected. These sample slots are not real
+              availability.
+              Previewing a booking will not reserve an appointment or send information. For a real visit, contact your
+              clinic directly.
             </div>
             <form id="demo-booking-form" class="stack-form">
               <div class="form-row-2">
@@ -707,41 +889,80 @@
           </article>
 
           <article class="panel guide-panel">
-            <div id="guide-chat-log" class="guide-chat-log" role="log" aria-label="Conversation with the patient guide" aria-live="polite" aria-relevant="additions">
+            <div id="guide-chat-log" class="guide-chat-log" role="log" aria-label="Conversation with the patient guide"
+              aria-live="polite" aria-relevant="additions">
               <div class="guide-message">
-                <span class="guide-message-label">Patient Guide</span>
-                <p>Hello. I can share general information about tuberculosis and help you prepare questions for a healthcare professional. I can't diagnose symptoms or recommend treatment. What would you like to know?</p>
+                <span class="guide-message-label">PulmoFuzzy Gemini Guide</span>
+                <p>Hello! I'm powered by Gemini AI and grounded in your uploaded chest X-ray scan and lung-zone metrics.
+                  You can ask how TB affects the lungs, ask me to explain your X-ray scan or heatmap, or click
+                  <strong>Generate X-Ray Scan Report</strong> above for a full structured summary.</p>
               </div>
             </div>
 
             <div class="guide-suggestions" aria-label="Suggested questions">
-              <button type="button" class="chip-btn guide-prompt" data-question="How does TB spread?">How does TB spread?</button>
-              <button type="button" class="chip-btn guide-prompt" data-question="What tests might a clinician use for TB?">What tests might a clinician use?</button>
-              <button type="button" class="chip-btn guide-prompt" data-question="How can I prepare for a doctor's appointment?">Prepare for an appointment</button>
-              <button type="button" class="chip-btn guide-prompt" data-question="What are common TB symptoms?">Common TB symptoms</button>
+              <button type="button" class="chip-btn guide-prompt"
+                data-question="Explain my latest X-ray scan and TB pattern percentage in detail.">Explain my X-ray
+                scan</button>
+              <button type="button" class="chip-btn guide-prompt"
+                data-question="How does TB affect the lungs and what does the heatmap show?">How TB affects
+                lungs</button>
+              <button type="button" class="chip-btn guide-prompt"
+                data-question="What tests might a clinician use to confirm or rule out TB?">What tests might a clinician
+                use?</button>
+              <button type="button" class="chip-btn guide-prompt"
+                data-question="How can I prepare questions for my doctor's appointment?">Prepare for an
+                appointment</button>
             </div>
 
             <form id="patient-guide-form" class="guide-compose">
-              <label class="sr-only" for="patient-guide-question">Your general health question</label>
-              <textarea id="patient-guide-question" rows="2" maxlength="500" placeholder="Type a general question (up to 500 characters)..." required></textarea>
-              <button id="patient-guide-submit" type="submit" class="btn btn-primary">Ask guide</button>
+              <label class="sr-only" for="patient-guide-question">Your question for Gemini Patient Guide</label>
+              <textarea id="patient-guide-question" rows="2" maxlength="1500"
+                placeholder="Ask about your chest X-ray scan, TB symptoms, lung impact, or doctor preparation..."
+                required></textarea>
+              <button id="patient-guide-submit" type="submit" class="btn btn-primary">Ask Gemini</button>
             </form>
-            <p class="guide-privacy muted-text small-text">This local guide uses topic matching. Your message stays in this browser and is not saved or sent to an AI service. Please don't include names or other identifying details.</p>
+            <p class="guide-privacy muted-text small-text">Your question and the selected X-ray scan (if attached) are
+              processed by Gemini AI to provide educational explanations. Please do not include personal identifiers.
+            </p>
+          </article>
+
+          <article id="guide-pdf-footer-card" class="panel guide-pdf-footer-card">
+            <div>
+              <h3>Complete X-Ray &amp; AI Diagnostic Report (PDF)</h3>
+              <p id="guide-pdf-footer-desc" class="panel-desc">Export a full clinical-style PDF containing your original
+                X-ray, lung-zone opacity heatmap, TB percentage breakdown, doctor review, and Gemini AI explanation.</p>
+            </div>
+            <button id="guide-bottom-pdf-btn" type="button" class="btn btn-primary">⬇ Download Full Report (PDF)</button>
           </article>
 
           <article class="panel guide-safety" role="note">
             <strong>For urgent symptoms</strong>
-            <p>If someone has severe trouble breathing, severe chest pain, is fainting or unresponsive, or is coughing up a large amount of blood, contact local emergency services now. This guide cannot assess emergencies.</p>
+            <p>If someone has severe trouble breathing, severe chest pain, is fainting or unresponsive, or is coughing
+              up a large amount of blood, contact local emergency services now. This guide cannot assess emergencies.
+            </p>
           </article>
         </section>
 
         <!-- PAGE 3: PREDICTION RESULTS & XAI -->
         <section id="page-results" class="page-section" hidden>
+          <article id="results-xray-reports-panel" class="panel">
+            <div class="panel-header">
+              <div>
+                <h2>Chest X-Ray &amp; AI Reports (PDF)</h2>
+                <p class="panel-desc">Download complete PDF reports with your uploaded radiograph, opacity heatmap,
+                  metrics, doctor review, and Gemini AI summary.</p>
+              </div>
+              <button type="button" class="btn btn-outline btn-sm" data-nav="xray">+ Upload Chest X-Ray</button>
+            </div>
+            <div id="results-xray-reports-list" class="table-wrap"></div>
+          </article>
+
           <div id="results-empty-state" class="panel empty-state">
             <div class="empty-icon" aria-hidden="true">◎</div>
-            <h2>No Active Screening Result Yet</h2>
-            <p>Run a screening case from the TB Screening Lab or select a past record from History to inspect its fuzzy vector and feature attributions.</p>
-            <button type="button" class="btn btn-primary" data-nav="screening">Open TB Screening Lab</button>
+            <h2>No Active Symptom Screening Result Yet</h2>
+            <p>Run a symptom screening case from the TB Screening Lab or select a past record from History to inspect its
+              fuzzy vector and feature attributions.</p>
+            <button type="button" class="btn btn-primary" data-nav="screening">Open Symptom Check</button>
           </div>
 
           <div id="results-content" hidden>
@@ -759,10 +980,11 @@
                 <div id="result-class-banner" class="class-banner"></div>
                 <p id="result-disclaimer" class="muted-text small-text"></p>
                 <div class="results-actions">
+                  <button id="export-pdf-btn" type="button" class="btn btn-primary btn-sm">⬇ Download Report (PDF)</button>
                   <button id="export-json-btn" type="button" class="btn btn-outline btn-sm">⬇ Export JSON</button>
                   <button id="export-csv-btn" type="button" class="btn btn-outline btn-sm">⬇ Export CSV</button>
                   <button id="print-report-btn" type="button" class="btn btn-outline btn-sm">⎙ Print Report</button>
-                  <button type="button" class="btn btn-primary btn-sm" data-nav="screening">New Screening</button>
+                  <button type="button" class="btn btn-outline btn-sm" data-nav="screening">New Screening</button>
                 </div>
               </div>
             </div>
@@ -791,7 +1013,8 @@
 
             <article class="panel">
               <details>
-                <summary class="details-summary">Inspect Complete Engineered Feature Vector (Raw + Fuzzy Features)</summary>
+                <summary class="details-summary">Inspect Complete Engineered Feature Vector (Raw + Fuzzy Features)
+                </summary>
                 <div id="result-vector-grid" class="vector-grid"></div>
               </details>
             </article>
@@ -805,14 +1028,18 @@
               <div class="panel-header">
                 <div>
                   <h2>Upload Chest X-Ray Image</h2>
-                  <p class="panel-desc">Supports PNG, JPG, JPEG, WEBP, BMP, TIFF (up to 15 MB). Processed and tracked for Doctor review.</p>
+                  <p class="panel-desc">Supports PNG, JPG, JPEG, WEBP, BMP, TIFF (up to 15 MB). Processed and tracked
+                    for Doctor review.</p>
                 </div>
               </div>
 
               <form id="xray-upload-form" class="stack-form">
                 <div id="xray-dropzone" class="xray-dropzone">
-                  <input id="xray-file-input" type="file" accept="image/png,image/jpeg,image/webp,image/bmp,image/tiff,.png,.jpg,.jpeg,.webp,.bmp,.tif,.tiff" class="file-input-styled" required>
-                  <p class="muted-text small-text">Select or drop a chest radiograph image to preview and analyze lung-zone opacity.</p>
+                  <input id="xray-file-input" type="file"
+                    accept="image/png,image/jpeg,image/webp,image/bmp,image/tiff,.png,.jpg,.jpeg,.webp,.bmp,.tif,.tiff"
+                    class="file-input-styled" required>
+                  <p class="muted-text small-text">Select or drop a chest radiograph image to preview and analyze
+                    lung-zone opacity.</p>
                 </div>
 
                 <div id="xray-local-preview-wrap" class="xray-preview-box" hidden>
@@ -827,7 +1054,8 @@
 
                 <div class="form-field">
                   <label for="xray-notes">Symptom Context / Notes for Doctor (Optional)</label>
-                  <textarea id="xray-notes" rows="2" placeholder="Describe cough duration or non-identifying context for the reviewing doctor..."></textarea>
+                  <textarea id="xray-notes" rows="2"
+                    placeholder="Describe cough duration or non-identifying context for the reviewing doctor..."></textarea>
                 </div>
 
                 <label class="checkbox-row">
@@ -853,7 +1081,8 @@
               <div id="xray-latest-result">
                 <div class="empty-state">
                   <div class="empty-icon" aria-hidden="true">🩻</div>
-                  <p class="muted-text">Upload a chest X-ray to view the processed opacity overlay, lung-zone metrics, and tracking ID.</p>
+                  <p class="muted-text">Upload a chest X-ray to view the processed opacity overlay, lung-zone metrics,
+                    and tracking ID.</p>
                 </div>
               </div>
             </article>
@@ -877,7 +1106,8 @@
             <div class="panel-header">
               <div>
                 <h2>Doctor X-Ray Review Queue</h2>
-                <p class="panel-desc">Inspect user-uploaded X-rays, processed lung-zone overlays, and submit tracked clinical reviews</p>
+                <p class="panel-desc">Inspect user-uploaded X-rays, processed lung-zone overlays, and submit tracked
+                  clinical reviews</p>
               </div>
               <div class="toolbar-row">
                 <select id="doctor-status-filter" aria-label="Filter queue by review status">
@@ -891,7 +1121,8 @@
               </div>
             </div>
             <search class="search-toolbar">
-              <input id="doctor-search" type="search" placeholder="Search by submission ID, patient name/email, or case label...">
+              <input id="doctor-search" type="search"
+                placeholder="Search by submission ID, patient name/email, or case label...">
             </search>
             <div id="doctor-queue-table" class="table-wrap"></div>
           </article>
@@ -902,7 +1133,10 @@
                 <h2 id="doc-review-title">Inspect Patient X-Ray</h2>
                 <p id="doc-review-subtitle" class="panel-desc"></p>
               </div>
-              <span id="doc-review-status-pill" class="pill-tag">Pending</span>
+              <div class="toolbar-row">
+                <button id="doc-download-pdf-btn" type="button" class="btn btn-outline btn-sm">⬇ Download PDF Report</button>
+                <span id="doc-review-status-pill" class="pill-tag">Pending</span>
+              </div>
             </div>
 
             <div class="xray-compare-grid" id="doc-review-images"></div>
@@ -928,13 +1162,16 @@
                 </div>
                 <div class="form-field">
                   <label for="doc-recommendation">Clinical Next-Step Recommendation</label>
-                  <input id="doc-recommendation" type="text" placeholder="e.g., Schedule sputum GeneXpert / clinical follow-up">
+                  <input id="doc-recommendation" type="text"
+                    placeholder="e.g., Schedule sputum GeneXpert / clinical follow-up">
                 </div>
                 <div class="form-field">
                   <label for="doc-clinical-notes">Doctor Notes (Visible to User)</label>
-                  <textarea id="doc-clinical-notes" rows="4" placeholder="Enter radiological observations and guidance for the patient/user..."></textarea>
+                  <textarea id="doc-clinical-notes" rows="4"
+                    placeholder="Enter radiological observations and guidance for the patient/user..."></textarea>
                 </div>
-                <button id="doc-submit-review-btn" type="submit" class="btn btn-primary">Save Review &amp; Notify Tracker</button>
+                <button id="doc-submit-review-btn" type="submit" class="btn btn-primary">Save Review &amp; Notify
+                  Tracker</button>
               </form>
             </div>
           </article>
@@ -949,8 +1186,10 @@
                 <p class="panel-desc">Filter, inspect, export, or manage your saved screening sessions</p>
               </div>
               <div class="toolbar-row">
-                <button id="history-export-all-btn" type="button" class="btn btn-outline btn-sm">⬇ Export All CSV</button>
-                <button id="history-clear-btn" type="button" class="btn btn-danger-outline btn-sm">Clear History</button>
+                <button id="history-export-all-btn" type="button" class="btn btn-outline btn-sm">⬇ Export All
+                  CSV</button>
+                <button id="history-clear-btn" type="button" class="btn btn-danger-outline btn-sm">Clear
+                  History</button>
               </div>
             </div>
 
@@ -993,7 +1232,8 @@
                   <input id="dataset-file-input" type="file" accept=".csv" class="file-input-styled">
                 </div>
                 <div class="form-actions">
-                  <button id="upload-dataset-btn" type="button" class="btn btn-outline">Validate &amp; Save Dataset</button>
+                  <button id="upload-dataset-btn" type="button" class="btn btn-outline">Validate &amp; Save
+                    Dataset</button>
                   <button id="train-model-btn" type="button" class="btn btn-primary">Train Random Forest</button>
                 </div>
                 <div id="dataset-feedback" class="muted-text small-text"></div>
@@ -1132,7 +1372,8 @@
               <div class="pipe-node">
                 <div class="pipe-step">Stage 1</div>
                 <h3>Validated Input</h3>
-                <p>7 documented clinical inputs validated via <code>validation.py</code> (0–3 severity + duration weeks).</p>
+                <p>7 documented clinical inputs validated via <code>validation.py</code> (0–3 severity + duration
+                  weeks).</p>
               </div>
               <div class="pipe-arrow" aria-hidden="true">→</div>
               <div class="pipe-node">
@@ -1153,10 +1394,15 @@
             <article class="panel">
               <h2>Medical Safety &amp; Limitations</h2>
               <ul class="clean-list">
-                <li><strong>Not a diagnostic device:</strong> This interface must never be used to diagnose, rule out, triage, or treat tuberculosis.</li>
-                <li><strong>Clinical testing required:</strong> Definitive TB diagnosis requires qualified clinical evaluation and laboratory/microbiological testing (e.g., sputum molecular testing, culture, imaging).</li>
-                <li><strong>No PII:</strong> Do not enter personally identifiable patient names, national IDs, or medical record numbers.</li>
-                <li><strong>Dataset dependency:</strong> Model outputs reflect patterns in training data and can be biased or uncalibrated on new populations.</li>
+                <li><strong>Not a diagnostic device:</strong> This interface must never be used to diagnose, rule out,
+                  triage, or treat tuberculosis.</li>
+                <li><strong>Clinical testing required:</strong> Definitive TB diagnosis requires qualified clinical
+                  evaluation and laboratory/microbiological testing (e.g., sputum molecular testing, culture, imaging).
+                </li>
+                <li><strong>No PII:</strong> Do not enter personally identifiable patient names, national IDs, or
+                  medical record numbers.</li>
+                <li><strong>Dataset dependency:</strong> Model outputs reflect patterns in training data and can be
+                  biased or uncalibrated on new populations.</li>
               </ul>
             </article>
 
@@ -1164,9 +1410,12 @@
               <h2>Fuzzy Membership Definitions</h2>
               <ul class="clean-list">
                 <li><strong>Low:</strong> <code>max(0, min(1, (2 - x) / 2))</code> — full at 0, fades to 0 at 2.</li>
-                <li><strong>Medium:</strong> <code>max(0, min(x / 1.5, (3 - x) / 1.5))</code> — triangular peak at 1.5.</li>
-                <li><strong>High:</strong> <code>max(0, min(1, (x - 1) / 2))</code> — starts at 1, reaches 1.0 at 3.</li>
-                <li><strong>Compatibility:</strong> Shares <code>config.py</code> and <code>src/</code> identically with the Streamlit entry point.</li>
+                <li><strong>Medium:</strong> <code>max(0, min(x / 1.5, (3 - x) / 1.5))</code> — triangular peak at 1.5.
+                </li>
+                <li><strong>High:</strong> <code>max(0, min(1, (x - 1) / 2))</code> — starts at 1, reaches 1.0 at 3.
+                </li>
+                <li><strong>Compatibility:</strong> Shares <code>config.py</code> and <code>src/</code> identically with
+                  the Streamlit entry point.</li>
               </ul>
             </article>
           </div>
@@ -1191,10 +1440,14 @@
     <div class="modal-head">
       <div class="google-modal-title">
         <svg class="google-g-icon" viewBox="0 0 24 24" aria-hidden="true">
-          <path fill="#EA4335" d="M12 10.2v3.9h5.4c-.2 1.3-1.5 3.8-5.4 3.8-3.3 0-6-2.7-6-6s2.7-6 6-6c1.9 0 3.1.8 3.8 1.5l2.6-2.5C16.8 3.4 14.6 2.5 12 2.5 6.8 2.5 2.5 6.8 2.5 12s4.3 9.5 9.5 9.5c5.5 0 9.1-3.9 9.1-9.3 0-.6-.1-1.1-.2-1.6H12z"/>
-          <path fill="#34A853" d="M3.6 7.4l3.2 2.3C7.7 7.7 9.7 6.3 12 6.3c1.9 0 3.1.8 3.8 1.5l2.6-2.5C16.8 3.4 14.6 2.5 12 2.5 8.3 2.5 5.1 4.6 3.6 7.4z"/>
-          <path fill="#FBBC05" d="M12 21.5c2.5 0 4.7-.8 6.3-2.3l-2.9-2.4c-.8.6-1.9 1-3.4 1-2.6 0-4.8-1.7-5.6-4.1l-3.2 2.5c1.5 3.1 4.8 5.3 8.8 5.3z"/>
-          <path fill="#4285F4" d="M21.1 12.2c0-.6-.1-1.1-.2-1.6H12v3.9h5.4c-.3 1.4-1.1 2.4-2 3.1l2.9 2.4c1.7-1.6 2.8-4 2.8-7.8z"/>
+          <path fill="#EA4335"
+            d="M12 10.2v3.9h5.4c-.2 1.3-1.5 3.8-5.4 3.8-3.3 0-6-2.7-6-6s2.7-6 6-6c1.9 0 3.1.8 3.8 1.5l2.6-2.5C16.8 3.4 14.6 2.5 12 2.5 6.8 2.5 2.5 6.8 2.5 12s4.3 9.5 9.5 9.5c5.5 0 9.1-3.9 9.1-9.3 0-.6-.1-1.1-.2-1.6H12z" />
+          <path fill="#34A853"
+            d="M3.6 7.4l3.2 2.3C7.7 7.7 9.7 6.3 12 6.3c1.9 0 3.1.8 3.8 1.5l2.6-2.5C16.8 3.4 14.6 2.5 12 2.5 8.3 2.5 5.1 4.6 3.6 7.4z" />
+          <path fill="#FBBC05"
+            d="M12 21.5c2.5 0 4.7-.8 6.3-2.3l-2.9-2.4c-.8.6-1.9 1-3.4 1-2.6 0-4.8-1.7-5.6-4.1l-3.2 2.5c1.5 3.1 4.8 5.3 8.8 5.3z" />
+          <path fill="#4285F4"
+            d="M21.1 12.2c0-.6-.1-1.1-.2-1.6H12v3.9h5.4c-.3 1.4-1.1 2.4-2 3.1l2.9 2.4c1.7-1.6 2.8-4 2.8-7.8z" />
         </svg>
         <h2>Sign in with Google</h2>
       </div>
@@ -1203,19 +1456,24 @@
       </form>
     </div>
     <div class="modal-body">
-      <p class="muted-text small-text" style="margin-top:0;">Choose a Google account and grant <strong>PulmoFuzzy AI</strong> access to your name and email for your selected portal.</p>
+      <p class="muted-text small-text" style="margin-top:0;">Choose a Google account and grant <strong>PulmoFuzzy
+          AI</strong> access to your name and email for your selected portal.</p>
 
       <div class="portal-pill-switch" role="group" aria-label="Google sign-in portal">
-        <button type="button" class="portal-pill is-active" data-google-portal="user" aria-pressed="true"><span>Patient Portal</span></button>
-        <button type="button" class="portal-pill" data-google-portal="doctor" aria-pressed="false"><span>Doctor Portal</span></button>
+        <button type="button" class="portal-pill is-active" data-google-portal="user" aria-pressed="true"><span>Patient
+            Portal</span></button>
+        <button type="button" class="portal-pill" data-google-portal="doctor" aria-pressed="false"><span>Doctor
+            Portal</span></button>
       </div>
 
       <div class="google-quick-accounts">
-        <button type="button" class="google-account-row" data-g-email="aarav.patient@gmail.com" data-g-name="Aarav Sharma" data-g-portal="user">
+        <button type="button" class="google-account-row" data-g-email="aarav.patient@gmail.com"
+          data-g-name="Aarav Sharma" data-g-portal="user">
           <span class="g-avatar">A</span>
           <span><strong>Aarav Sharma</strong><small>aarav.patient@gmail.com · Patient Portal</small></span>
         </button>
-        <button type="button" class="google-account-row" data-g-email="dr.elena.vance@gmail.com" data-g-name="Dr. Elena Vance" data-g-portal="doctor">
+        <button type="button" class="google-account-row" data-g-email="dr.elena.vance@gmail.com"
+          data-g-name="Dr. Elena Vance" data-g-portal="doctor">
           <span class="g-avatar is-doc">E</span>
           <span><strong>Dr. Elena Vance</strong><small>dr.elena.vance@gmail.com · Doctor Portal</small></span>
         </button>
@@ -1231,14 +1489,17 @@
           <input id="google-name-input" type="text" placeholder="Your full name">
         </div>
         <div class="google-consent-note">
-          By clicking <strong>Allow &amp; Continue</strong>, you allow PulmoFuzzy AI to access your email and display name to open your session.
+          By clicking <strong>Allow &amp; Continue</strong>, you allow PulmoFuzzy AI to access your email and display
+          name to open your session.
         </div>
         <div id="google-error" class="form-error" role="alert" hidden></div>
-        <button id="google-allow-btn" type="submit" class="btn btn-dark-pill btn-full">Allow &amp; Continue with Google</button>
+        <button id="google-allow-btn" type="submit" class="btn btn-dark-pill btn-full">Allow &amp; Continue with
+          Google</button>
       </form>
     </div>
   </dialog>
 
-  <script src="/static/app.js?v=split-auth-v1" defer></script>
+  <script src="/static/app.js?v=homecare-v4" defer></script>
 </body>
+
 </html>

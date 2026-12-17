@@ -13,3 +13,5 @@ data/processed/*.csv
 data/processed/*.json
 data/processed/.auth_secret
 data/uploads/
+.env
+data/processed/.gemini_api_key

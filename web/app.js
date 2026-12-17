@@ -42,6 +42,8 @@
     loginPortal: "user",
     registerPortal: "user",
     activePage: "overview",
+    guideInteractionId: null,
+    lastGuideReport: null,
   };
 
   // ---------- Utilities ----------
@@ -501,26 +503,81 @@
     return "I can help with general questions about TB symptoms, how TB spreads, testing, treatment, exposure, or preparing for a clinician visit. I can't assess personal symptoms or replace medical care. If your question is about your own health, contact a qualified healthcare professional.";
   }
 
-  function addPatientGuideMessage(label, message, className, includeBookingAction = false) {
+  function renderSafeMarkdown(text) {
+    const lines = String(text || "").replace(/\r\n/g, "\n").split("\n");
+    const out = [];
+    let inList = false;
+    const formatInline = (s) =>
+      esc(s)
+        .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+        .replace(/`([^`]+)`/g, "<code>$1</code>");
+
+    for (const raw of lines) {
+      const line = raw.trim();
+      if (!line) {
+        if (inList) { out.push("</ul>"); inList = false; }
+        continue;
+      }
+      if (/^#{1,4}\s+/.test(line)) {
+        if (inList) { out.push("</ul>"); inList = false; }
+        out.push(`<h4>${formatInline(line.replace(/^#{1,4}\s+/, ""))}</h4>`);
+      } else if (/^[-*]\s+/.test(line) || /^\d+\.\s+/.test(line)) {
+        if (!inList) { out.push("<ul>"); inList = true; }
+        const item = line.replace(/^([-*]|\d+\.)\s+/, "");
+        out.push(`<li>${formatInline(item)}</li>`);
+      } else {
+        if (inList) { out.push("</ul>"); inList = false; }
+        out.push(`<p>${formatInline(line)}</p>`);
+      }
+    }
+    if (inList) out.push("</ul>");
+    return out.join("");
+  }
+
+  function addPatientGuideMessage(label, message, className, includeBookingAction = false, asMarkdown = false, pdfScanId = null) {
     const log = document.getElementById("guide-chat-log");
     const bubble = document.createElement("div");
     bubble.className = className;
     const heading = document.createElement("span");
     heading.className = "guide-message-label";
     heading.textContent = label;
-    const paragraph = document.createElement("p");
-    paragraph.textContent = message;
-    bubble.append(heading, paragraph);
-    if (includeBookingAction) {
-      const action = document.createElement("button");
-      action.type = "button";
-      action.className = "btn btn-outline btn-sm guide-booking-action";
-      action.textContent = "View demo appointment slots";
-      action.addEventListener("click", openDemoBookingPanel);
-      bubble.appendChild(action);
+    bubble.appendChild(heading);
+
+    if (asMarkdown) {
+      const body = document.createElement("div");
+      body.className = "guide-message-body";
+      body.innerHTML = renderSafeMarkdown(message);
+      bubble.appendChild(body);
+    } else {
+      const paragraph = document.createElement("p");
+      paragraph.textContent = message;
+      bubble.appendChild(paragraph);
+    }
+
+    if (includeBookingAction || pdfScanId) {
+      const row = document.createElement("div");
+      row.className = "form-actions guide-booking-action";
+      if (pdfScanId) {
+        const pdfBtn = document.createElement("button");
+        pdfBtn.type = "button";
+        pdfBtn.className = "btn btn-primary btn-sm";
+        pdfBtn.textContent = `⬇ Download PDF Report (${pdfScanId})`;
+        pdfBtn.addEventListener("click", () => downloadXrayPdfReport(pdfScanId, pdfBtn));
+        row.appendChild(pdfBtn);
+      }
+      if (includeBookingAction) {
+        const action = document.createElement("button");
+        action.type = "button";
+        action.className = "btn btn-outline btn-sm";
+        action.textContent = "View demo appointment slots";
+        action.addEventListener("click", openDemoBookingPanel);
+        row.appendChild(action);
+      }
+      bubble.appendChild(row);
     }
     log.appendChild(bubble);
     log.scrollTop = log.scrollHeight;
+    return bubble;
   }
 
   function openDemoBookingPanel() {
@@ -530,16 +587,138 @@
     document.getElementById("demo-provider-select").focus({ preventScroll: true });
   }
 
-  function askPatientGuide(question) {
+  function refreshGuideScanSelector(preferredId = null) {
+    const sel = document.getElementById("guide-scan-select");
+    if (!sel) return;
+    const prev = preferredId || sel.value || state.latestXray?.id || "";
+    sel.innerHTML = `<option value="">No scan attached — General TB Q&amp;A</option>`;
+    state.xrays.forEach((x) => {
+      const opt = document.createElement("option");
+      opt.value = x.id;
+      opt.textContent = `${x.id} · ${x.case_label} (${x.combined_score_percent}% · ${x.status_label})`;
+      sel.appendChild(opt);
+    });
+    if (prev && state.xrays.some((x) => x.id === prev)) {
+      sel.value = prev;
+    } else if (state.xrays.length > 0) {
+      sel.value = state.xrays[0].id;
+    }
+    const footerDesc = document.getElementById("guide-pdf-footer-desc");
+    if (footerDesc) {
+      const selected = state.xrays.find((x) => x.id === sel.value);
+      footerDesc.textContent = selected
+        ? `Ready to export ${selected.id} (${selected.case_label}) as a complete PDF with your X-ray, heatmap, metrics, doctor notes, and Gemini AI report.`
+        : "Upload a chest X-ray first to export a complete PDF report with your X-ray, heatmap, metrics, and Gemini AI explanation.";
+    }
+  }
+
+  async function refreshGuideStatus() {
+    const badge = document.getElementById("guide-ai-badge");
+    if (!badge) return;
+    try {
+      const st = await api("/api/guide/status");
+      badge.textContent = st.configured ? `Gemini AI · ${st.model}` : "Local Fallback (No API Key)";
+      badge.classList.toggle("pill-muted", !st.configured);
+    } catch {
+      badge.textContent = "Gemini AI";
+    }
+  }
+
+  async function askPatientGuide(question) {
     const cleanQuestion = question.trim();
     if (!cleanQuestion) return;
     addPatientGuideMessage("You", cleanQuestion, "guide-message is-user");
-    addPatientGuideMessage(
-      "Patient Guide",
-      getPatientGuideAnswer(cleanQuestion),
-      "guide-message",
-      isAppointmentBookingQuestion(cleanQuestion)
+
+    const submitBtn = document.getElementById("patient-guide-submit");
+    const scanId = document.getElementById("guide-scan-select")?.value || null;
+    const thinkingBubble = addPatientGuideMessage(
+      "PulmoFuzzy Gemini Guide",
+      "Analyzing your question and X-ray context with Gemini AI...",
+      "guide-message"
     );
+    if (submitBtn) submitBtn.disabled = true;
+
+    try {
+      const res = await api("/api/guide/ask", {
+        method: "POST",
+        json: {
+          question: cleanQuestion,
+          submission_id: scanId || null,
+          previous_interaction_id: state.guideInteractionId,
+          include_images: Boolean(scanId),
+        },
+      });
+      state.guideInteractionId = res.interaction_id || state.guideInteractionId;
+      thinkingBubble.remove();
+      const label = res.attached_scan_id
+        ? `PulmoFuzzy Gemini Guide (${res.attached_scan_id})`
+        : "PulmoFuzzy Gemini Guide";
+      addPatientGuideMessage(
+        label,
+        res.answer,
+        "guide-message",
+        isAppointmentBookingQuestion(cleanQuestion),
+        true,
+        res.attached_scan_id || scanId || null
+      );
+    } catch (err) {
+      thinkingBubble.remove();
+      addPatientGuideMessage(
+        "Patient Guide (Fallback)",
+        `${getPatientGuideAnswer(cleanQuestion)}\n\n*(Note: Live Gemini request failed: ${err.message})*`,
+        "guide-message",
+        isAppointmentBookingQuestion(cleanQuestion),
+        true
+      );
+    } finally {
+      if (submitBtn) submitBtn.disabled = false;
+    }
+  }
+
+  async function generateGeminiXrayReport(submissionId = null) {
+    const sel = document.getElementById("guide-scan-select");
+    const targetId = submissionId || sel?.value || state.latestXray?.id || "";
+    if (!targetId) {
+      showToast("Upload a chest X-ray first to generate a Gemini scan report.", "info");
+      navigateTo("xray");
+      return;
+    }
+    const btn = document.getElementById("generate-xray-report-btn");
+    const panel = document.getElementById("guide-report-panel");
+    const body = document.getElementById("guide-report-body");
+    const meta = document.getElementById("guide-report-meta");
+    if (btn) btn.disabled = true;
+    panel.hidden = false;
+    meta.textContent = `Analyzing ${targetId} with Gemini multimodal AI...`;
+    body.innerHTML = `<p class="muted-text">Inspecting original radiograph, processed lung-ROI heatmap, and computed telemetry...</p>`;
+
+    try {
+      const res = await api("/api/guide/xray-report", {
+        method: "POST",
+        json: { submission_id: targetId },
+      });
+      state.guideInteractionId = res.interaction_id || state.guideInteractionId;
+      state.lastGuideReport = res;
+      document.getElementById("guide-report-title").textContent =
+        `AI Chest X-Ray Report · ${res.submission_id} (${res.case_label})`;
+      meta.textContent = `Model: ${res.model} · Score: ${res.score_percent}% (${res.class_label}) · Images analyzed: ${res.images_attached}`;
+      body.innerHTML = renderSafeMarkdown(res.report);
+      addPatientGuideMessage(
+        `Gemini Report Ready (${res.submission_id})`,
+        `Generated full X-ray scan report for **${res.case_label}** (${res.score_percent}%). Ask any follow-up questions below!`,
+        "guide-message",
+        false,
+        true,
+        res.submission_id
+      );
+      showToast(`Generated Gemini X-ray report for ${res.submission_id}`, "success");
+    } catch (err) {
+      meta.textContent = "Could not generate report";
+      body.innerHTML = `<div class="form-error">${esc(err.message)}</div>`;
+      showToast(err.message, "error");
+    } finally {
+      if (btn) btn.disabled = false;
+    }
   }
 
   // ---------- Data Loading ----------
@@ -574,6 +753,8 @@
       renderLatestXrayResult();
       renderXrayTrackerTable();
       renderDoctorQueue();
+      refreshGuideScanSelector();
+      refreshGuideStatus();
     } catch (err) {
       showToast(err.message, "error");
     }
@@ -593,7 +774,138 @@
     if (pendingBadge) pendingBadge.textContent = String(pendingCount);
   }
 
-  // ---------- Overview Dashboard (Patient vs Doctor Distinct Views) ----------
+  // ---------- Overview Dashboard (HomeCare-Inspired Patient & Doctor Views) ----------
+  function renderSmoothAreaChart(pointsData, opts = {}) {
+    const w = opts.width || 360;
+    const h = opts.height || 150;
+    const padL = 32;
+    const padR = 14;
+    const padT = 16;
+    const padB = 26;
+    const plotW = w - padL - padR;
+    const plotH = h - padT - padB;
+    const stroke = opts.stroke || "#14468a";
+    const gradId = opts.gradId || `hc-grad-${Math.random().toString(36).slice(2, 8)}`;
+    const maxVal = opts.maxVal || 100;
+
+    if (!pointsData.length) {
+      return `<div class="empty-state" style="padding:1rem;"><p class="muted-text small-text">${esc(opts.emptyText || "No data points yet.")}</p></div>`;
+    }
+
+    const pts = pointsData.map((d, idx) => {
+      const x = pointsData.length === 1 ? padL + plotW / 2 : padL + (idx / (pointsData.length - 1)) * plotW;
+      const clamped = Math.max(0, Math.min(maxVal, Number(d.value) || 0));
+      const y = padT + plotH - (clamped / maxVal) * plotH;
+      return { x, y, label: d.label || "", val: clamped };
+    });
+
+    let linePath = `M ${pts[0].x.toFixed(1)} ${pts[0].y.toFixed(1)}`;
+    for (let i = 1; i < pts.length; i += 1) {
+      const prev = pts[i - 1];
+      const curr = pts[i];
+      const cx = ((prev.x + curr.x) / 2).toFixed(1);
+      linePath += ` C ${cx} ${prev.y.toFixed(1)}, ${cx} ${curr.y.toFixed(1)}, ${curr.x.toFixed(1)} ${curr.y.toFixed(1)}`;
+    }
+    const areaPath = `${linePath} L ${pts[pts.length - 1].x.toFixed(1)} ${(padT + plotH).toFixed(1)} L ${pts[0].x.toFixed(1)} ${(padT + plotH).toFixed(1)} Z`;
+    const thresholdY = (padT + plotH - 0.5 * plotH).toFixed(1);
+
+    return `
+      <svg viewBox="0 0 ${w} ${h}" width="100%" role="img" aria-label="${esc(opts.ariaLabel || "Trend chart")}">
+        <defs>
+          <linearGradient id="${gradId}" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="${stroke}" stop-opacity="0.28" />
+            <stop offset="100%" stop-color="${stroke}" stop-opacity="0.02" />
+          </linearGradient>
+        </defs>
+        ${[0.25, 0.5, 0.75, 1].map((frac) => {
+          const gy = (padT + plotH - frac * plotH).toFixed(1);
+          return `<line x1="${padL}" y1="${gy}" x2="${w - padR}" y2="${gy}" stroke="var(--border-subtle)" stroke-dasharray="3,4" opacity="0.7" />`;
+        }).join("")}
+        ${opts.showCutoff ? `<line x1="${padL}" y1="${thresholdY}" x2="${w - padR}" y2="${thresholdY}" stroke="#ef4444" stroke-dasharray="4,4" opacity="0.55" />` : ""}
+        <text x="4" y="${padT + 4}" font-size="9.5" fill="var(--text-muted)">${maxVal}${opts.unit || "%"}</text>
+        <text x="4" y="${Number(thresholdY) + 3}" font-size="9.5" fill="var(--text-muted)">${Math.round(maxVal / 2)}${opts.unit || "%"}</text>
+        <text x="8" y="${padT + plotH + 3}" font-size="9.5" fill="var(--text-muted)">0${opts.unit || "%"}</text>
+        ${pts.length > 1 ? `<path d="${areaPath}" fill="url(#${gradId})" />` : ""}
+        ${pts.length > 1 ? `<path d="${linePath}" fill="none" stroke="${stroke}" stroke-width="2.4" stroke-linecap="round" />` : ""}
+        ${pts.map((p) => `
+          <g>
+            <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="4" fill="${stroke}" stroke="var(--bg-surface)" stroke-width="1.8">
+              <title>${esc(p.label)}: ${p.val}${opts.unit || "%"}</title>
+            </circle>
+            <text x="${p.x.toFixed(1)}" y="${h - 7}" text-anchor="middle" font-size="9.5" fill="var(--text-muted)">${esc(p.label)}</text>
+          </g>
+        `).join("")}
+      </svg>
+    `;
+  }
+
+  function renderDualVitalsHTML(seriesA, seriesB) {
+    const miniCurve = (vals, color, gid) => {
+      const safe = vals.length >= 2 ? vals : [vals[0] ?? 22, vals[0] ?? 22];
+      const maxV = Math.max(100, ...safe);
+      const pts = safe.map((v, i) => {
+        const x = 4 + (i / (safe.length - 1)) * 172;
+        const y = 34 - (Math.max(0, Math.min(maxV, v)) / maxV) * 28;
+        return { x, y };
+      });
+      let d = `M ${pts[0].x.toFixed(1)} ${pts[0].y.toFixed(1)}`;
+      for (let i = 1; i < pts.length; i += 1) {
+        const cx = ((pts[i - 1].x + pts[i].x) / 2).toFixed(1);
+        d += ` C ${cx} ${pts[i - 1].y.toFixed(1)}, ${cx} ${pts[i].y.toFixed(1)}, ${pts[i].x.toFixed(1)} ${pts[i].y.toFixed(1)}`;
+      }
+      const area = `${d} L ${pts[pts.length - 1].x.toFixed(1)} 38 L ${pts[0].x.toFixed(1)} 38 Z`;
+      return `
+        <svg viewBox="0 0 180 40" width="100%" height="36" aria-hidden="true">
+          <defs>
+            <linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="${color}" stop-opacity="0.26" />
+              <stop offset="100%" stop-color="${color}" stop-opacity="0.02" />
+            </linearGradient>
+          </defs>
+          <path d="${area}" fill="url(#${gid})" />
+          <path d="${d}" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" />
+        </svg>
+      `;
+    };
+
+    return `
+      <div class="hc-vital-mini">
+        <div class="hc-vital-mini-top">
+          <span>${esc(seriesA.label)}</span>
+          <strong>${esc(seriesA.display)}</strong>
+        </div>
+        ${miniCurve(seriesA.values, "#e11d48", "vital-grad-a")}
+      </div>
+      <div class="hc-vital-mini">
+        <div class="hc-vital-mini-top">
+          <span>${esc(seriesB.label)}</span>
+          <strong>${esc(seriesB.display)}</strong>
+        </div>
+        ${miniCurve(seriesB.values, "#14468a", "vital-grad-b")}
+      </div>
+    `;
+  }
+
+  function renderWeekStrip(containerId) {
+    const el = document.getElementById(containerId);
+    if (!el) return;
+    const now = new Date();
+    const dayIdx = now.getDay();
+    const mondayOffset = dayIdx === 0 ? -6 : 1 - dayIdx;
+    const labels = ["Mon", "Tue", "Wed", "Thu", "Fri"];
+    el.innerHTML = labels.map((lbl, idx) => {
+      const d = new Date(now);
+      d.setDate(now.getDate() + mondayOffset + idx);
+      const isToday = d.toDateString() === now.toDateString();
+      return `
+        <div class="hc-day-box ${isToday ? "is-today" : ""}">
+          <span>${lbl}</span>
+          <strong>${d.getDate()}</strong>
+        </div>
+      `;
+    }).join("");
+  }
+
   function renderOverview() {
     if (!state.system) return;
     const stats = state.system.user_stats || {};
@@ -601,81 +913,247 @@
     const pending = state.xrays.filter((x) => x.status === "pending_review").length;
     const followUp = state.xrays.filter((x) => x.status === "follow_up").length;
     const reviewed = state.xrays.filter((x) => x.status === "follow_up" || x.status === "cleared").length;
+    const initials = (state.user?.full_name || "U")
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((s) => s[0].toUpperCase())
+      .join("") || "U";
+    const firstName = (state.user?.full_name || "Patient").replace(/^Dr\.\s*/i, "").split(/\s+/)[0] || "Patient";
 
     if (!isDoctor) {
-      document.getElementById("patient-welcome-title").textContent =
-        `Welcome, ${state.user?.full_name || "Patient"}`;
-      document.getElementById("pt-kpi-xrays").textContent = String(state.xrays.length);
-      document.getElementById("pt-kpi-xrays-sub").textContent =
-        state.xrays.length ? `${pending} awaiting doctor review` : "Upload your first chest X-ray";
-      document.getElementById("pt-kpi-reviewed").textContent = String(reviewed);
-      document.getElementById("pt-kpi-screenings").textContent = String(stats.total_screenings ?? state.history.length);
-      const latest = state.xrays[0];
-      document.getElementById("pt-kpi-latest-status").textContent = latest ? latest.status_label : "No uploads yet";
+      const ptNameEl = document.getElementById("pt-hc-name");
+      if (ptNameEl) ptNameEl.textContent = state.user?.full_name || "Patient";
+      const ptLocEl = document.getElementById("pt-hc-location");
+      if (ptLocEl) ptLocEl.textContent = state.user?.department || "Patient Care Portal";
+      const ptAvEl = document.getElementById("pt-hc-avatar");
+      if (ptAvEl) ptAvEl.textContent = initials;
+      const ptBellDot = document.getElementById("pt-bell-dot");
+      if (ptBellDot) ptBellDot.hidden = pending === 0 && followUp === 0;
 
+      document.getElementById("patient-welcome-title").textContent = `Hello, ${firstName}!`;
+
+      const latest = state.xrays[0] || null;
+      const m = latest?.image_metrics || {};
+      document.getElementById("pt-float-score").textContent = latest ? `${latest.combined_score_percent}%` : "Ready";
+      document.getElementById("pt-float-sub").textContent = latest
+        ? `${latest.class_label} · ${latest.status_label}`
+        : "Upload chest X-ray to track";
+      document.getElementById("pt-zone-opacity").textContent = latest
+        ? `${Number(m.upper_zone_opacity || 0).toFixed(2)} idx`
+        : `${state.xrays.length} / 0`;
+      document.getElementById("pt-zone-asym").textContent = latest
+        ? Number(m.bilateral_asymmetry || 0).toFixed(3)
+        : "No scan";
+      document.getElementById("pt-zone-reviewed").textContent = `${reviewed} / ${state.xrays.length}`;
+
+      // Trend chart (X-rays first, fallback to symptom history)
+      const trendItems = (state.xrays.length ? state.xrays : state.history).slice(0, 8).reverse();
+      document.getElementById("pt-trend-chart").innerHTML = renderSmoothAreaChart(
+        trendItems.map((it) => ({
+          label: (it.id || "").slice(-4),
+          value: it.combined_score_percent ?? it.score_percent ?? 0,
+        })),
+        {
+          stroke: "#14468a",
+          gradId: "pt-trend-grad",
+          showCutoff: true,
+          emptyText: "Upload an X-ray or run a symptom check to see your trend.",
+        }
+      );
+
+      // Dual Lung Zone Vitals
+      const xChron = [...state.xrays].slice(0, 8).reverse();
+      const opVals = xChron.map((x) => Math.round(Number(x.image_metrics?.upper_zone_opacity || 0) * 100));
+      const asymVals = xChron.map((x) => Math.round(Number(x.image_metrics?.bilateral_asymmetry || 0) * 200));
+      document.getElementById("pt-vitals-chart").innerHTML = renderDualVitalsHTML(
+        {
+          label: "Upper-Zone Opacity",
+          display: latest ? `${Math.round(Number(m.upper_zone_opacity || 0) * 100)}%` : "—",
+          values: opVals.length ? opVals : [28, 34, 30, 36],
+        },
+        {
+          label: "Bilateral Asymmetry",
+          display: latest ? Number(m.bilateral_asymmetry || 0).toFixed(3) : "—",
+          values: asymVals.length ? asymVals : [14, 18, 15, 16],
+        }
+      );
+
+      // Patient Pill List (My X-Ray Scans with active blue pill)
+      const pillList = document.getElementById("pt-pill-list");
+      if (!state.xrays.length) {
+        pillList.innerHTML = `<p class="muted-text small-text" style="margin:0.35rem 0;">No chest X-rays uploaded yet. Click <strong>+ Upload</strong> to start.</p>`;
+      } else {
+        pillList.innerHTML = state.xrays.slice(0, 4).map((x, idx) => `
+          <button type="button" class="hc-pill-row ${idx === 0 ? "is-featured" : ""}" data-id="${esc(x.id)}">
+            <span class="hc-pill-icon" aria-hidden="true">🩻</span>
+            <span class="hc-pill-meta">
+              <strong>${esc(x.case_label)}</strong>
+              <small>${esc(x.id)} · ${esc(x.status_label)}</small>
+            </span>
+            <span class="hc-pill-right">${esc(x.combined_score_percent)}%</span>
+          </button>
+        `).join("");
+        pillList.querySelectorAll(".hc-pill-row").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const found = state.xrays.find((x) => x.id === btn.dataset.id);
+            if (found) {
+              state.latestXray = found;
+              openXrayModal(found);
+            }
+          });
+        });
+      }
+
+      // Latest Doctor Feedback summary
       const fbWrap = document.getElementById("patient-latest-feedback");
       if (!latest) {
-        fbWrap.innerHTML = `<div class="empty-state"><p class="muted-text">No X-rays uploaded yet. Click <strong>Upload Chest X-Ray</strong> to get started and track doctor feedback.</p></div>`;
-      } else {
+        fbWrap.innerHTML = `<span class="muted-text">No doctor feedback yet. Your uploaded scans appear automatically for clinician review.</span>`;
+      } else if (latest.doctor_review) {
         const rev = latest.doctor_review;
-        fbWrap.innerHTML = `
-          <div class="results-meta-row">
-            <span class="pill-tag">${esc(latest.id)}</span>
-            <span class="badge ${statusBadgeClass(latest.status)}">${esc(latest.status_label)}</span>
-          </div>
-          <p style="margin:0.65rem 0 0.4rem;"><strong>${esc(latest.case_label)}</strong> — Pattern score: <strong>${esc(latest.combined_score_percent)}%</strong> (${esc(latest.class_label)})</p>
-          ${rev ? `
-            <div class="doctor-note-box">
-              <strong>Reviewed by ${esc(rev.reviewed_by_name)}:</strong>
-              ${rev.recommendation ? `<div>Recommendation: ${esc(rev.recommendation)}</div>` : ""}
-              <div>${esc(rev.clinical_notes || "Clinical review completed.")}</div>
-            </div>
-          ` : `<p class="muted-text small-text">Your X-ray has been processed and is queued for doctor review.</p>`}
-        `;
+        fbWrap.innerHTML = `<strong>${esc(rev.reviewed_by_name)} (${esc(rev.status_label)}):</strong> ${esc(rev.recommendation || rev.clinical_notes || "Clinical review completed.")}`;
+      } else {
+        fbWrap.innerHTML = `<strong>${esc(latest.id)}:</strong> ${esc(latest.status_label)} (${esc(latest.combined_score_percent)}% pattern score).`;
       }
+
+      // Week strip & Care Track schedule cards
+      renderWeekStrip("pt-week-strip");
+      const schedEl = document.getElementById("pt-schedule-list");
+      const symCount = stats.total_screenings ?? state.history.length;
+      schedEl.innerHTML = `
+        <div class="hc-schedule-row">
+          <div class="hc-sched-avatar">DR</div>
+          <div class="hc-sched-info">
+            <strong>${latest?.doctor_review ? esc(latest.doctor_review.reviewed_by_name) : "Pulmonary Review Queue"}</strong>
+            <small>${latest ? `${esc(latest.case_label)} · ${esc(formatTime(latest.timestamp))}` : "Awaiting chest radiograph upload"}</small>
+          </div>
+          <span class="badge ${latest ? statusBadgeClass(latest.status) : "badge-info"}">${latest ? esc(latest.status_label) : "Ready"}</span>
+        </div>
+        <div class="hc-schedule-row">
+          <div class="hc-sched-avatar">AI</div>
+          <div class="hc-sched-info">
+            <strong>Gemini Multimodal Scan Report (PDF)</strong>
+            <small>${latest ? `Includes X-ray, heatmap & AI narrative for ${esc(latest.id)}` : "Upload a scan to unlock full PDF report"}</small>
+          </div>
+          <button type="button" id="pt-sched-pdf-btn" class="btn btn-primary btn-sm" ${latest ? "" : "disabled"}>⬇ PDF</button>
+        </div>
+        <div class="hc-schedule-row">
+          <div class="hc-sched-avatar">SX</div>
+          <div class="hc-sched-info">
+            <strong>Symptom Self-Assessments</strong>
+            <small>${symCount} saved symptom profile check${symCount === 1 ? "" : "s"}</small>
+          </div>
+          <button type="button" class="btn btn-outline btn-sm" data-nav="screening">Check</button>
+        </div>
+      `;
+      const ptSchedPdfBtn = document.getElementById("pt-sched-pdf-btn");
+      if (ptSchedPdfBtn && latest) {
+        ptSchedPdfBtn.addEventListener("click", () => downloadXrayPdfReport(latest.id, ptSchedPdfBtn));
+      }
+      schedEl.querySelectorAll("[data-nav]").forEach((btn) => {
+        btn.addEventListener("click", () => navigateTo(btn.dataset.nav));
+      });
       return;
     }
 
-    document.getElementById("doctor-welcome-title").textContent =
-      `Clinician Triage — ${state.user?.full_name || "Doctor"}`;
+    // ---------- Doctor Overview ----------
+    const docNameEl = document.getElementById("doc-hc-name");
+    if (docNameEl) docNameEl.textContent = state.user?.full_name || "Doctor";
+    const docDeptEl = document.getElementById("doc-hc-dept");
+    if (docDeptEl) docDeptEl.textContent = state.user?.department || "Doctor Workbench";
+    const docAvEl = document.getElementById("doc-hc-avatar");
+    if (docAvEl) docAvEl.textContent = initials;
+    const docBellDot = document.getElementById("doc-bell-dot");
+    if (docBellDot) docBellDot.hidden = pending === 0;
+
+    document.getElementById("doctor-welcome-title").textContent = `Hello, ${state.user?.full_name || "Doctor"}!`;
+    document.getElementById("doc-float-pending").textContent = `${pending} pending`;
+    document.getElementById("doc-float-sub").textContent = `${followUp} follow-up · ${reviewed} reviewed total`;
+
     document.getElementById("kpi-total").textContent = String(stats.total_screenings ?? state.history.length);
     const tbCount = state.history.filter((h) => h.prediction === 1).length;
-    document.getElementById("kpi-flagged").textContent = `${tbCount} TB-labelled cases`;
+    document.getElementById("kpi-flagged").textContent = `${tbCount} TB-labelled`;
 
     const isRF = state.system.engine_mode === "random_forest";
     document.getElementById("kpi-engine").textContent = isRF ? "Random Forest" : "Fuzzy Demo";
     document.getElementById("kpi-engine-sub").textContent = isRF
-      ? "Trained RF artifact + fuzzy features"
-      : "Interactive fuzzy rule mode (no RF trained)";
+      ? "Trained RF artifact + 25 fuzzy & imaging features active."
+      : "Interactive fuzzy rule mode + radiograph heatmap pipeline active.";
 
-    document.getElementById("kpi-xray-total").textContent = String(state.xrays.length);
+    document.getElementById("kpi-xray-total").textContent = `${pending} / ${state.xrays.length}`;
     document.getElementById("kpi-xray-sub").textContent = `${pending} pending · ${reviewed} reviewed`;
     document.getElementById("doc-kpi-followup").textContent = String(followUp);
 
-    const docQueueWrap = document.getElementById("doctor-overview-queue");
-    const queueItems = state.xrays.slice(0, 6);
-    if (!queueItems.length) {
-      docQueueWrap.innerHTML = `<p class="muted-text">No patient X-rays uploaded yet.</p>`;
+    // Doctor Dual Vitals Sparklines
+    const xDocChron = [...state.xrays].slice(0, 8).reverse();
+    const docScores = xDocChron.map((x) => Number(x.combined_score_percent || 0));
+    const docAsyms = xDocChron.map((x) => Math.round(Number(x.image_metrics?.bilateral_asymmetry || 0) * 200));
+    const avgScore = docScores.length ? (docScores.reduce((a, b) => a + b, 0) / docScores.length).toFixed(1) : "—";
+    const revPct = state.xrays.length ? Math.round((reviewed / state.xrays.length) * 100) : 0;
+    document.getElementById("doc-vitals-chart").innerHTML = renderDualVitalsHTML(
+      {
+        label: "Mean X-Ray TB Score",
+        display: avgScore === "—" ? "—" : `${avgScore}%`,
+        values: docScores.length ? docScores : [28, 42, 35, 51],
+      },
+      {
+        label: "Queue Review Rate",
+        display: `${revPct}%`,
+        values: docAsyms.length ? docAsyms : [20, 38, 45, 62],
+      }
+    );
+
+    // Doctor Priority Pill List
+    const docPillList = document.getElementById("doc-pill-list");
+    if (!state.xrays.length) {
+      docPillList.innerHTML = `<p class="muted-text small-text" style="margin:0.35rem 0;">No patient X-rays uploaded yet.</p>`;
     } else {
-      docQueueWrap.innerHTML = `
-        <table>
-          <thead>
-            <tr><th>ID</th><th>Patient</th><th>Case</th><th>Score</th><th>Status</th><th>Action</th></tr>
-          </thead>
-          <tbody>
-            ${queueItems.map((x) => `
-              <tr>
-                <td><code>${esc(x.id)}</code></td>
-                <td>${esc(x.patient_name)}</td>
-                <td>${esc(x.case_label)}</td>
-                <td><strong>${esc(x.combined_score_percent)}%</strong></td>
-                <td><span class="badge ${statusBadgeClass(x.status)}">${esc(x.status_label)}</span></td>
-                <td><button type="button" class="btn btn-primary btn-sm doc-ov-inspect" data-id="${esc(x.id)}">Inspect</button></td>
-              </tr>
-            `).join("")}
-          </tbody>
-        </table>
-      `;
+      const sortedPills = [...state.xrays].sort((a, b) => {
+        if (a.status === "pending_review" && b.status !== "pending_review") return -1;
+        if (b.status === "pending_review" && a.status !== "pending_review") return 1;
+        return Number(b.combined_score_percent || 0) - Number(a.combined_score_percent || 0);
+      });
+      docPillList.innerHTML = sortedPills.slice(0, 4).map((x, idx) => `
+        <button type="button" class="hc-pill-row ${idx === 0 ? "is-featured" : ""}" data-id="${esc(x.id)}">
+          <span class="hc-pill-icon" aria-hidden="true">🩺</span>
+          <span class="hc-pill-meta">
+            <strong>${esc(x.patient_name)} · ${esc(x.case_label)}</strong>
+            <small>${esc(x.id)} · ${esc(x.status_label)}</small>
+          </span>
+          <span class="hc-pill-right">${esc(x.combined_score_percent)}%</span>
+        </button>
+      `).join("");
+      docPillList.querySelectorAll(".hc-pill-row").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const found = state.xrays.find((x) => x.id === btn.dataset.id);
+          if (found) {
+            state.activeDoctorCase = found;
+            navigateTo("doctor-queue");
+          }
+        });
+      });
+    }
+
+    // Doctor Week Strip & Schedule Queue Cards
+    renderWeekStrip("doc-week-strip");
+    const docQueueWrap = document.getElementById("doctor-overview-queue");
+    const queueItems = state.xrays.slice(0, 3);
+    if (!queueItems.length) {
+      docQueueWrap.innerHTML = `<p class="muted-text small-text">No patient X-rays uploaded yet.</p>`;
+    } else {
+      docQueueWrap.innerHTML = queueItems.map((x) => {
+        const ptInit = (x.patient_name || "P").split(/\s+/).filter(Boolean).slice(0, 2).map((s) => s[0].toUpperCase()).join("") || "P";
+        return `
+          <div class="hc-schedule-row">
+            <div class="hc-sched-avatar">${esc(ptInit)}</div>
+            <div class="hc-sched-info">
+              <strong>${esc(x.patient_name)} · ${esc(x.case_label)}</strong>
+              <small>${esc(formatTime(x.timestamp))} · ${esc(x.combined_score_percent)}% TB pattern</small>
+            </div>
+            <button type="button" class="btn btn-primary btn-sm doc-ov-inspect" data-id="${esc(x.id)}">Review</button>
+          </div>
+        `;
+      }).join("");
       docQueueWrap.querySelectorAll(".doc-ov-inspect").forEach((btn) => {
         btn.addEventListener("click", () => {
           const found = state.xrays.find((x) => x.id === btn.dataset.id);
@@ -693,56 +1171,19 @@
 
   function renderOverviewChart() {
     const wrap = document.getElementById("overview-chart-wrap");
-    const items = [...state.history].slice(0, 10).reverse();
-    if (items.length === 0) {
-      wrap.innerHTML = `<div class="empty-state"><p class="muted-text">No screenings run yet. Launch a case in TB Screening Lab to populate your trajectory chart.</p></div>`;
-      return;
-    }
-
-    const w = 640;
-    const h = 210;
-    const padL = 42;
-    const padR = 20;
-    const padT = 20;
-    const padB = 34;
-    const plotW = w - padL - padR;
-    const plotH = h - padT - padB;
-
-    const points = items.map((item, idx) => {
-      const x = items.length === 1 ? padL + plotW / 2 : padL + (idx / (items.length - 1)) * plotW;
-      const y = padT + plotH - (item.score_percent / 100) * plotH;
-      return { x, y, item };
-    });
-
-    const polyline = points.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
-    const thresholdY = (padT + plotH - 0.5 * plotH).toFixed(1);
-
-    const dots = points
-      .map((p) => {
-        const color = p.item.prediction === 1 ? "#f59e0b" : "#10b981";
-        return `
-          <g>
-            <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="5.5" fill="${color}" stroke="var(--bg-surface)" stroke-width="2">
-              <title>${esc(p.item.case_label)}: ${p.item.score_percent}% (${esc(p.item.class_label)})</title>
-            </circle>
-            <text x="${p.x.toFixed(1)}" y="${h - 10}" text-anchor="middle" font-size="10" fill="var(--text-muted)">${esc(p.item.id.slice(-4))}</text>
-          </g>
-        `;
-      })
-      .join("");
-
-    wrap.innerHTML = `
-      <svg viewBox="0 0 ${w} ${h}" width="100%" role="img" aria-label="Screening score trajectory chart">
-        <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${padT + plotH}" stroke="var(--border-subtle)" />
-        <line x1="${padL}" y1="${padT + plotH}" x2="${w - padR}" y2="${padT + plotH}" stroke="var(--border-subtle)" />
-        <line x1="${padL}" y1="${thresholdY}" x2="${w - padR}" y2="${thresholdY}" stroke="var(--warn)" stroke-dasharray="5,5" opacity="0.7" />
-        <text x="6" y="${padT + 4}" font-size="10" fill="var(--text-muted)">100%</text>
-        <text x="6" y="${Number(thresholdY) + 3}" font-size="10" fill="var(--warn)">50%</text>
-        <text x="12" y="${padT + plotH + 3}" font-size="10" fill="var(--text-muted)">0%</text>
-        ${items.length > 1 ? `<polyline fill="none" stroke="var(--brand)" stroke-width="2.5" points="${polyline}" />` : ""}
-        ${dots}
-      </svg>
-    `;
+    const items = (state.xrays.length ? state.xrays : state.history).slice(0, 8).reverse();
+    wrap.innerHTML = renderSmoothAreaChart(
+      items.map((it) => ({
+        label: (it.id || "").slice(-4),
+        value: it.combined_score_percent ?? it.score_percent ?? 0,
+      })),
+      {
+        stroke: "#4f46e5",
+        gradId: "doc-trend-grad",
+        showCutoff: true,
+        emptyText: "No screenings or X-rays yet.",
+      }
+    );
   }
 
   function renderOverviewRecentTable() {
@@ -971,6 +1412,47 @@
   }
 
   function renderResultsPage() {
+    const xrayListWrap = document.getElementById("results-xray-reports-list");
+    if (xrayListWrap) {
+      if (!state.xrays.length) {
+        xrayListWrap.innerHTML = `<p class="muted-text small-text" style="margin:0.25rem 0;">No chest X-ray scans uploaded yet. Upload an X-ray to generate and download your PDF report.</p>`;
+      } else {
+        xrayListWrap.innerHTML = `
+          <table>
+            <thead>
+              <tr><th>Scan ID</th><th>Case Label</th><th>TB Pattern %</th><th>Status</th><th>Report Actions</th></tr>
+            </thead>
+            <tbody>
+              ${state.xrays.map((x) => `
+                <tr>
+                  <td><code>${esc(x.id)}</code></td>
+                  <td><strong>${esc(x.case_label)}</strong><br><small class="muted-text">${esc(formatTime(x.timestamp))}</small></td>
+                  <td><strong>${esc(x.combined_score_percent)}%</strong><br><small class="muted-text">${esc(x.class_label)}</small></td>
+                  <td><span class="badge ${statusBadgeClass(x.status)}">${esc(x.status_label)}</span></td>
+                  <td>
+                    <div class="toolbar-row">
+                      <button type="button" class="btn btn-primary btn-sm res-xray-pdf-btn" data-id="${esc(x.id)}">⬇ Download PDF</button>
+                      <button type="button" class="btn btn-outline btn-sm res-xray-ai-btn" data-id="${esc(x.id)}">✦ AI Report</button>
+                    </div>
+                  </td>
+                </tr>
+              `).join("")}
+            </tbody>
+          </table>
+        `;
+        xrayListWrap.querySelectorAll(".res-xray-pdf-btn").forEach((btn) => {
+          btn.addEventListener("click", () => downloadXrayPdfReport(btn.dataset.id, btn));
+        });
+        xrayListWrap.querySelectorAll(".res-xray-ai-btn").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            refreshGuideScanSelector(btn.dataset.id);
+            navigateTo("patient-guide");
+            generateGeminiXrayReport(btn.dataset.id);
+          });
+        });
+      }
+    }
+
     const rec = state.currentResult;
     const empty = document.getElementById("results-empty-state");
     const content = document.getElementById("results-content");
@@ -1054,6 +1536,86 @@
     a.click();
     a.remove();
     URL.revokeObjectURL(url);
+  }
+
+  async function downloadScreeningPdfReport(recordId, triggerBtn = null) {
+    if (!recordId) return;
+    const prevLabel = triggerBtn ? triggerBtn.textContent : "";
+    if (triggerBtn) {
+      triggerBtn.disabled = true;
+      triggerBtn.textContent = "Generating PDF...";
+    }
+    try {
+      const headers = new Headers();
+      if (state.token) {
+        headers.set("Authorization", `Bearer ${state.token}`);
+      }
+      const resp = await fetch(`/api/history/${encodeURIComponent(recordId)}/report.pdf`, { headers });
+      if (!resp.ok) {
+        const errText = await resp.text();
+        throw new Error(errText || `PDF download failed (${resp.status})`);
+      }
+      const blob = await resp.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `PulmoFuzzy_${recordId}_Report.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showToast(`Downloaded PDF report for ${recordId}`, "success");
+    } catch (err) {
+      showToast(err.message || "Could not generate PDF report.", "error");
+    } finally {
+      if (triggerBtn) {
+        triggerBtn.disabled = false;
+        triggerBtn.textContent = prevLabel;
+      }
+    }
+  }
+
+  async function downloadXrayPdfReport(submissionId, triggerBtn = null) {
+    if (!submissionId) {
+      showToast("Upload or select a chest X-ray first to download its PDF report.", "info");
+      return;
+    }
+    const prevLabel = triggerBtn ? triggerBtn.textContent : "";
+    if (triggerBtn) {
+      triggerBtn.disabled = true;
+      triggerBtn.textContent = "Generating PDF...";
+    }
+    try {
+      const headers = new Headers();
+      if (state.token) {
+        headers.set("Authorization", `Bearer ${state.token}`);
+      }
+      const resp = await fetch(
+        `/api/xray/submissions/${encodeURIComponent(submissionId)}/report.pdf?generate_ai=true`,
+        { headers }
+      );
+      if (!resp.ok) {
+        const errText = await resp.text();
+        throw new Error(errText || `PDF download failed (${resp.status})`);
+      }
+      const blob = await resp.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `PulmoFuzzy_${submissionId}_Report.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showToast(`Downloaded PDF report for ${submissionId}`, "success");
+    } catch (err) {
+      showToast(err.message || "Could not generate PDF report.", "error");
+    } finally {
+      if (triggerBtn) {
+        triggerBtn.disabled = false;
+        triggerBtn.textContent = prevLabel;
+      }
+    }
   }
 
   // ---------- Chest X-Ray Processing & Doctor Tracking ----------
@@ -1144,7 +1706,23 @@
         </div>
       </div>
       ${renderXrayMetricsHTML(sub)}
+      <div class="form-actions" style="margin-top:0.85rem;">
+        <button type="button" id="xray-ask-gemini-btn" class="btn btn-primary btn-sm">✦ Generate Gemini AI Scan Report →</button>
+        <button type="button" id="xray-download-pdf-btn" class="btn btn-outline btn-sm">⬇ Download Full Report (PDF)</button>
+      </div>
     `;
+    const askBtn = document.getElementById("xray-ask-gemini-btn");
+    if (askBtn) {
+      askBtn.addEventListener("click", () => {
+        refreshGuideScanSelector(sub.id);
+        navigateTo("patient-guide");
+        generateGeminiXrayReport(sub.id);
+      });
+    }
+    const pdfBtn = document.getElementById("xray-download-pdf-btn");
+    if (pdfBtn) {
+      pdfBtn.addEventListener("click", () => downloadXrayPdfReport(sub.id, pdfBtn));
+    }
   }
 
   function renderXrayTrackerTable() {
@@ -1173,6 +1751,7 @@
               <td>${item.doctor_review ? `<strong>${esc(item.doctor_review.reviewed_by_name)}</strong><br><small class="muted-text">${esc(item.doctor_review.recommendation || item.doctor_review.clinical_notes || "Reviewed")}</small>` : `<span class="muted-text small-text">Awaiting review</span>`}</td>
               <td>
                 <div class="toolbar-row">
+                  <button type="button" class="btn btn-primary btn-sm xray-pdf-row-btn" data-id="${esc(item.id)}">⬇ PDF</button>
                   <button type="button" class="btn btn-outline btn-sm xray-track-btn" data-id="${esc(item.id)}">Track</button>
                   <button type="button" class="btn btn-ghost btn-sm xray-del-btn" data-id="${esc(item.id)}" aria-label="Delete ${esc(item.id)}">✕</button>
                 </div>
@@ -1182,6 +1761,10 @@
         </tbody>
       </table>
     `;
+
+    wrap.querySelectorAll(".xray-pdf-row-btn").forEach((btn) => {
+      btn.addEventListener("click", () => downloadXrayPdfReport(btn.dataset.id, btn));
+    });
 
     wrap.querySelectorAll(".xray-track-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -1238,9 +1821,16 @@
         </div>
       </div>
       ${renderXrayMetricsHTML(sub)}
+      <div class="form-actions" style="margin:0.9rem 0;">
+        <button type="button" id="modal-download-pdf-btn" class="btn btn-primary btn-sm">⬇ Download Full Report (PDF)</button>
+      </div>
       <h3 style="margin-top:1rem;">Tracking Timeline</h3>
       <div class="audit-list">${timeline}</div>
     `;
+    const modalPdfBtn = document.getElementById("modal-download-pdf-btn");
+    if (modalPdfBtn) {
+      modalPdfBtn.addEventListener("click", () => downloadXrayPdfReport(sub.id, modalPdfBtn));
+    }
     dialog.showModal();
   }
 
@@ -1793,6 +2383,33 @@
     document.querySelectorAll(".guide-prompt").forEach((btn) => {
       btn.addEventListener("click", () => askPatientGuide(btn.dataset.question));
     });
+    document.getElementById("guide-scan-select").addEventListener("change", () => {
+      state.guideInteractionId = null;
+      refreshGuideScanSelector(document.getElementById("guide-scan-select").value || "");
+    });
+    document.getElementById("generate-xray-report-btn").addEventListener("click", () => generateGeminiXrayReport());
+    document.getElementById("guide-report-close-btn").addEventListener("click", () => {
+      document.getElementById("guide-report-panel").hidden = true;
+    });
+    document.getElementById("guide-report-print-btn").addEventListener("click", () => window.print());
+    document.getElementById("guide-report-pdf-btn").addEventListener("click", (e) => {
+      const targetId = state.lastGuideReport?.submission_id || document.getElementById("guide-scan-select")?.value || state.latestXray?.id;
+      downloadXrayPdfReport(targetId, e.currentTarget);
+    });
+    document.getElementById("guide-bottom-pdf-btn").addEventListener("click", (e) => {
+      const targetId = document.getElementById("guide-scan-select")?.value || state.lastGuideReport?.submission_id || state.latestXray?.id;
+      downloadXrayPdfReport(targetId, e.currentTarget);
+    });
+    document.getElementById("doc-download-pdf-btn").addEventListener("click", (e) => {
+      if (state.activeDoctorCase) {
+        downloadXrayPdfReport(state.activeDoctorCase.id, e.currentTarget);
+      }
+    });
+    document.getElementById("guide-report-download-btn").addEventListener("click", () => {
+      if (!state.lastGuideReport) return;
+      const r = state.lastGuideReport;
+      downloadFile(`${r.submission_id}_gemini_report.md`, r.report, "text/markdown");
+    });
     document.getElementById("show-demo-booking-btn").addEventListener("click", openDemoBookingPanel);
     document.getElementById("hide-demo-booking-btn").addEventListener("click", () => {
       document.getElementById("demo-booking-panel").hidden = true;
@@ -1857,6 +2474,11 @@
       } finally {
         btn.disabled = false;
       }
+    });
+
+    document.getElementById("export-pdf-btn").addEventListener("click", (e) => {
+      if (!state.currentResult) return;
+      downloadScreeningPdfReport(state.currentResult.id, e.currentTarget);
     });
 
     document.getElementById("export-json-btn").addEventListener("click", () => {
@@ -1942,6 +2564,7 @@
         renderLatestXrayResult();
         renderXrayTrackerTable();
         renderDoctorQueue();
+        refreshGuideScanSelector(res.submission.id);
         showToast(`X-ray ${res.submission.id} processed & sent to Doctor Queue`, "success");
       } catch (err) {
         errBox.textContent = err.message;

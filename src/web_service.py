@@ -656,6 +656,31 @@ def review_xray_submission(
     return updated_item
 
 
+def save_xray_ai_report(submission_id: str, report_data: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """Persist the generated Gemini AI report onto an X-ray submission record for PDF/export reuse."""
+    submissions = _load_json(XRAY_HISTORY_FILE, [])
+    if not isinstance(submissions, list):
+        return None
+    now = int(time.time())
+    updated_item = None
+    for idx, item in enumerate(submissions):
+        if item.get("id") == submission_id:
+            item["ai_report"] = {
+                "report": report_data.get("report", ""),
+                "model": report_data.get("model", ""),
+                "interaction_id": report_data.get("interaction_id"),
+                "images_attached": report_data.get("images_attached", 0),
+                "generated_at": now,
+            }
+            item["updated_at"] = max(int(item.get("updated_at") or 0), now)
+            submissions[idx] = item
+            updated_item = item
+            break
+    if updated_item is not None:
+        _save_json(XRAY_HISTORY_FILE, submissions)
+    return updated_item
+
+
 def delete_xray_submission(submission_id: str, actor_email: str, account_type: str) -> bool:
     submissions = _load_json(XRAY_HISTORY_FILE, [])
     if not isinstance(submissions, list):
