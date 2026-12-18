@@ -15,6 +15,7 @@
 </p>
 
 <p>
+</p>
   <a href="#-patient-vs-doctor-portals">Dual Portals</a> •
   <a href="#-chest-x-ray-image-processing">X-Ray Engine</a> •
   <a href="#-architecture--workflow">Architecture</a> •
